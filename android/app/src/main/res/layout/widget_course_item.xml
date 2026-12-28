@@ -15,9 +15,9 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:singleLine="true"
-        android:textColor="#FFFFFF"
+        android:textColor="#1F1B16"
         android:textSize="13sp"
-        android:textStyle="bold" />
+        android:fontFamily="sans-serif-medium" />
 
     <TextView
         android:id="@+id/wi_detail"
@@ -25,6 +25,6 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="2"
-        android:textColor="#C7D2E3"
-        android:textSize="11sp" />
+        android:textColor="#5E554A"
+        android:textSize="12sp" />
 </LinearLayout>

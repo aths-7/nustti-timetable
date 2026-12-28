@@ -76,9 +76,11 @@ public class MainActivity extends AppCompatActivity {
         applyWindowBackground();
         applyWindowInsets();
 
-        // 顶部玻璃标题栏为浅色玻璃底，状态栏图标改用深色保证可见
+        // 纸面浅色主题：状态栏 / 导航栏图标统一用深色
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
                 .setAppearanceLightStatusBars(true);
+        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+                .setAppearanceLightNavigationBars(true);
 
         repository = new TimetableRepository(this);
         week = repository.store().getCurrentWeek();
@@ -161,9 +163,8 @@ public class MainActivity extends AppCompatActivity {
             }
             DockBarView db = findViewById(R.id.dockBar);
             if (db != null) {
-                int gap = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 30f,
-                        getResources().getDisplayMetrics()));
-                db.setPadding(db.getPaddingLeft(), db.getPaddingTop(), db.getPaddingRight(), gap);
+                // 底部纸面导航栏在文档流内，只补系统导航栏 inset，不再额外垫 30dp
+                db.setPadding(db.getPaddingLeft(), db.getPaddingTop(), db.getPaddingRight(), bars.bottom);
             }
             return insets;
         });
@@ -297,33 +298,7 @@ public class MainActivity extends AppCompatActivity {
      * OnDrawListener 每帧截屏采样。吸色失败 / 未启用壁纸时回退 SessionStore 中用户主题色默认值。</p>
      */
     public void applyThemeColor() {
-        GlassToolbarView tb = findViewById(R.id.toolbar);
-        DockBarView db = findViewById(R.id.dockBar);
-        if (tb == null && db == null) {
-            return;
-        }
-        int fallback = new SessionStore(this).getThemeColor();
-        View root = findViewById(android.R.id.content);
-        int screenW = root != null ? root.getWidth() : getResources().getDisplayMetrics().widthPixels;
-        int screenH = root != null ? root.getHeight() : getResources().getDisplayMetrics().heightPixels;
-        if (screenW <= 0 || screenH <= 0) {
-            // 首次布局尚未完成：先用回退色，布局完成 / 背景变化时会再次刷新
-            tb.setThemeColor(fallback);
-            if (db != null) {
-                db.setThemeColor(fallback);
-            }
-            return;
-        }
-        // 顶部容器采样区：状态栏 + 标题栏约屏幕顶部 18%；底部 Dock 采样区：底部约 14%
-        int topColor = sampleBackgroundColor(new Rect(0, 0, screenW, (int) (screenH * 0.18f)),
-                fallback, screenW, screenH);
-        int bottomColor = sampleBackgroundColor(
-                new Rect(0, (int) (screenH * 0.86f), screenW, screenH),
-                fallback, screenW, screenH);
-        tb.setThemeColor(topColor);
-        if (db != null) {
-            db.setThemeColor(bottomColor);
-        }
+        // 纸面主题固定：不再从壁纸吸色，也不给顶栏 / Dock 叠主题色氛围层
     }
 
     /**

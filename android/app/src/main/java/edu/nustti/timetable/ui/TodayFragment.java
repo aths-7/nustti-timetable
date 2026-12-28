@@ -165,33 +165,34 @@ public class TodayFragment extends Fragment implements MainActivity.DataListener
     private View buildCard(Course course) {
         LinearLayout box = new LinearLayout(requireContext());
         box.setOrientation(LinearLayout.VERTICAL);
-        // 卡片内边距与设置页行卡片一致（start 16dp / top 12dp / end 12dp / bottom 12dp）
-        box.setPadding(dp(16), dp(12), dp(12), dp(12));
+        // 卡片内边距：16dp 四周，与设置页卡片同一密度
+        box.setPadding(dp(16), dp(14), dp(16), dp(14));
 
         GradientDrawable background = new GradientDrawable();
-        // 卡片样式与设置页 bg_settings_row 一致：半透明白玻璃雾面 + 14dp 圆角 + 无描边，透出窗口壁纸背景
-        background.setColor(0x30FFFFFF);
-        background.setCornerRadius(dp(14));
+        // 纸面卡片：暖白纸 + 发丝描边 + 12dp 圆角
+        background.setColor(0xFFFFFDF8);
+        background.setCornerRadius(dp(12));
+        background.setStroke(Math.max(1, dp(1)), 0x141F1B16);
         box.setBackground(background);
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = dp(10);
+        params.bottomMargin = dp(8);
         box.setLayoutParams(params);
 
         TextView name = new TextView(requireContext());
         name.setText(course.name == null || course.name.isEmpty() ? "未命名课程" : course.name);
-        name.setTextSize(16f);
-        // 课程名应用用户自定义的字体颜色与字体；浅色卡片上默认白字不可读，未显式设置时回退深蓝
+        name.setTextSize(15f);
+        // 课程名应用用户自定义的字体颜色与字体；默认跟随纸面主题的墨色
         SessionStore store = new SessionStore(requireContext());
         int textColor = store.getCourseTextColor();
-        if (textColor == SessionStore.DEFAULT_COURSE_TEXT_COLOR) {
-            // 半透明白玻璃卡片上默认白字不可读，回退设置页主标题深色
-            textColor = 0xFF0F172A;
+        if (textColor == 0xFFFFFFFF) {
+            textColor = 0xFF1F1B16;
         }
         name.setTextColor(textColor);
         android.graphics.Typeface tf = store.courseTypeface();
-        name.setTypeface(tf == null ? name.getTypeface() : tf, android.graphics.Typeface.BOLD);
+        name.setTypeface(tf != null ? tf
+                : android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         box.addView(name);
 
         String timeRange = data == null ? "" : data.sessionTime(course.startSession());
@@ -199,14 +200,17 @@ public class TodayFragment extends Fragment implements MainActivity.DataListener
         meta.setText(course.timeText() + (timeRange.isEmpty() ? "" : "  " + timeRange)
                 + "   " + course.weeksText());
         meta.setTextSize(12f);
-        // 次级文字与设置页 text_secondary_bright 一致
-        meta.setTextColor(0xFFC7D2E3);
+        meta.setTextColor(0xFF5E554A);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        mlp.topMargin = dp(4);
+        meta.setLayoutParams(mlp);
         box.addView(meta);
 
         TextView place = new TextView(requireContext());
         place.setText("教师：" + emptyTo(course.teacher) + "    教室：" + emptyTo(course.room));
         place.setTextSize(12f);
-        place.setTextColor(0xFFC7D2E3);
+        place.setTextColor(0xFF5E554A);
         box.addView(place);
 
         box.setOnClickListener(new View.OnClickListener() {

@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
@@ -49,12 +50,20 @@ public class WeekGridView extends View {
 
     private static final String[] WEEKDAY_NAMES = {"周一", "周二", "周三", "周四", "周五", "周六", "周日"};
 
-    private static final int[] BLOCK_COLORS = {
-            Color.parseColor("#3B82F6"), Color.parseColor("#10B981"), Color.parseColor("#F59E0B"),
-            Color.parseColor("#EF4444"), Color.parseColor("#8B5CF6"), Color.parseColor("#06B6D4"),
-            Color.parseColor("#EC4899"), Color.parseColor("#84CC16"), Color.parseColor("#6366F1"),
-            Color.parseColor("#F97316")
+    /** 课程块纸签色：6 个低饱和彩色纸，墨色字压在上面，区分课程但不抢「今天」。 */
+    public static final int[] BLOCK_COLORS = {
+            0xFFC6D9EE, 0xFFCFE1BC, 0xFFF1D49A, 0xFFEDC4BF, 0xFFD5C7E8, 0xFFB7DAD4
     };
+
+    /** 纸面主题色（与 @color 资源保持一致）。 */
+    private static final int COLOR_PAPER_CARD = 0xFFFFFDF8;
+    private static final int COLOR_PAPER_INSET = 0xFFF1ECE2;
+    private static final int COLOR_INK = 0xFF1F1B16;
+    private static final int COLOR_INK_SECONDARY = 0xFF5E554A;
+    private static final int COLOR_INK_MUTED = 0xFF7B7266;
+    private static final int COLOR_GRID_LINE = 0xFFE7E0D3;
+    private static final int COLOR_ACCENT = 0xFFF5C84B;
+    private static final int COLOR_ACCENT_BAND = 0x40F5C84B;
 
     private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint headerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -103,30 +112,27 @@ public class WeekGridView extends View {
 
         linePaint.setStyle(Paint.Style.STROKE);
         linePaint.setStrokeWidth(dp(1));
-        linePaint.setColor(Color.parseColor("#D8DEE9"));
+        linePaint.setColor(COLOR_GRID_LINE);
 
-        // 星期标签栏背景：与课表主体一致改为暗色半透明玻璃（透出窗口根壁纸+0x66000000 遮罩）
-        headerPaint.setColor(0x66000000);
+        // 星期标签栏：纸面内嵌浅色（表头带）
+        headerPaint.setColor(COLOR_PAPER_INSET);
 
         blockPaint.setStyle(Paint.Style.FILL);
 
-        headerText.setColor(Color.parseColor("#1E293B"));
+        headerText.setColor(COLOR_INK_SECONDARY);
         headerText.setTextSize(12 * scaled);
         headerText.setTextAlign(Paint.Align.CENTER);
 
-        labelText.setColor(Color.parseColor("#475569"));
+        labelText.setColor(COLOR_INK_SECONDARY);
         labelText.setTextAlign(Paint.Align.CENTER);
 
-        labelSubText.setColor(Color.parseColor("#94A3B8"));
+        labelSubText.setColor(COLOR_INK_MUTED);
         labelSubText.setTextAlign(Paint.Align.CENTER);
 
-        titleText.setColor(Color.WHITE);
-        titleText.setFakeBoldText(true);
-        // 课程块可能半透明透出背景，给文字加阴影保证可读
-        titleText.setShadowLayer(dp(1.5f), 0f, dp(1f), 0xB3000000);
-
-        bodyText.setColor(Color.parseColor("#F1F5F9"));
-        bodyText.setShadowLayer(dp(1.5f), 0f, dp(1f), 0xB3000000);
+        // 课程名：墨色（或用户自定义色），不再加黑色投影
+        titleText.setColor(COLOR_INK);
+        titleText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        bodyText.setColor(COLOR_INK_SECONDARY);
 
         applyModeMetrics(scaled);
         // 应用用户自定义的课程文字颜色 / 字体（默认白字 + 系统字体）
@@ -137,14 +143,21 @@ public class WeekGridView extends View {
     public void applyTextStyles() {
         SessionStore store = new SessionStore(getContext());
         int textColor = store.getCourseTextColor();
+        // 旧版本默认白色在纸面课程块上不可读：按未自定义处理，回退墨色
+        if (textColor == 0xFFFFFFFF) {
+            textColor = COLOR_INK;
+        }
         titleText.setColor(textColor);
-        bodyText.setColor(textColor);
-        android.graphics.Typeface typeface = store.courseTypeface();
-        titleText.setTypeface(typeface);
-        bodyText.setTypeface(typeface);
-        headerText.setTypeface(typeface);
-        labelText.setTypeface(typeface);
-        labelSubText.setTypeface(typeface);
+        // 教室行默认用次级墨色；用户显式改过课程文字颜色时跟随用户颜色（略降透明度）
+        bodyText.setColor(textColor == SessionStore.DEFAULT_COURSE_TEXT_COLOR
+                ? COLOR_INK_SECONDARY : textColor);
+        Typeface custom = store.courseTypeface();
+        titleText.setTypeface(custom != null ? custom
+                : Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        bodyText.setTypeface(custom != null ? custom : Typeface.DEFAULT);
+        headerText.setTypeface(custom != null ? custom : Typeface.DEFAULT);
+        labelText.setTypeface(custom != null ? custom : Typeface.DEFAULT);
+        labelSubText.setTypeface(custom != null ? custom : Typeface.DEFAULT);
         invalidate();
     }
 
@@ -261,10 +274,10 @@ public class WeekGridView extends View {
     }
 
     private void applyModeMetrics(float scaled) {
-        titleText.setTextSize(12.5f * scaled);
+        titleText.setTextSize(12 * scaled);
         bodyText.setTextSize(10 * scaled);
         labelText.setTextSize(11 * scaled);
-        labelSubText.setTextSize(9 * scaled);
+        labelSubText.setTextSize(10 * scaled);
     }
 
     private float labelW() {
@@ -341,7 +354,6 @@ public class WeekGridView extends View {
             dst = new RectF(0, 0, vw, vh);
         }
         canvas.drawBitmap(bgBitmap, src, dst, null);
-        canvas.drawColor(0x66000000);
     }
 
     @Override
@@ -358,22 +370,37 @@ public class WeekGridView extends View {
         float colW = colW();
         float rowH = rowH();
         float headerH = headerH();
-        // 表头
+        // 表头底：纸面内嵌浅色表头带
         canvas.drawRect(0, 0, getWidth(), headerH, headerPaint);
+
+        // 荧光笔：竖向划过「今天」这一列（课表纸上唯一的高光），压在网格线与课程块之下
+        if (todayWeekday >= 1 && todayWeekday <= columns) {
+            float todayLeft = labelW + (todayWeekday - 1) * colW;
+            Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
+            band.setColor(COLOR_ACCENT_BAND);
+            canvas.drawRect(todayLeft + dp(2), headerH, todayLeft + colW - dp(2),
+                    headerH + rows * rowH, band);
+        }
+
+        // 星期标签：今天用荧光笔色块托住墨色字
+        Paint todayChip = new Paint(Paint.ANTI_ALIAS_FLAG);
+        todayChip.setColor(COLOR_ACCENT);
         for (int i = 0; i < columns; i++) {
             float cx = labelW + i * colW + colW / 2f;
             if (todayWeekday == i + 1) {
-                Paint highlight = new Paint(Paint.ANTI_ALIAS_FLAG);
-                highlight.setColor(Color.parseColor("#1D4ED8"));
-                canvas.drawRect(labelW + i * colW, 0, labelW + (i + 1) * colW, headerH, highlight);
-                headerText.setColor(Color.WHITE);
+                float chipLeft = labelW + i * colW + dp(4);
+                float chipRight = labelW + (i + 1) * colW - dp(4);
+                canvas.drawRoundRect(new RectF(chipLeft, dp(4), chipRight, headerH - dp(4)),
+                        dp(6), dp(6), todayChip);
+                headerText.setColor(COLOR_INK);
             } else {
-                // 深色半透明底上改用浅色文字保证可读，与课程块文字同色系
-                headerText.setColor(Color.parseColor("#F1F5F9"));
+                headerText.setColor(COLOR_INK_SECONDARY);
             }
             float baseline = headerH / 2f - (headerText.descent() + headerText.ascent()) / 2f;
             canvas.drawText(WEEKDAY_NAMES[i], cx, baseline, headerText);
         }
+        // 表头底部发丝线
+        canvas.drawLine(0, headerH, getWidth(), headerH, linePaint);
 
         // 节次列 + 网格
         for (int r = 0; r < rows; r++) {
@@ -385,10 +412,10 @@ public class WeekGridView extends View {
                     time = t.get(0);
                 }
             }
-            labelText.setColor(Color.parseColor("#334155"));
+            labelText.setColor(COLOR_INK_SECONDARY);
             float b1 = top + rowH / 2f - dp(4);
             canvas.drawText(String.valueOf(r + 1), labelW / 2f, b1, labelText);
-            labelSubText.setColor(Color.parseColor("#94A3B8"));
+            labelSubText.setColor(COLOR_INK_MUTED);
             canvas.drawText(time, labelW / 2f, b1 + dp(11), labelSubText);
         }
 
@@ -489,7 +516,7 @@ public class WeekGridView extends View {
         float radius = dp(6);
         canvas.drawRoundRect(rect, radius, radius, blockPaint);
 
-        float pad = dp(3);
+        float pad = dp(4);
         float maxWidth = rect.width() - pad * 2;
         if (maxWidth < dp(10)) {
             return;
@@ -503,7 +530,7 @@ public class WeekGridView extends View {
         float roomH = hasRoom ? roomLineH : 0f;
 
         // 课程名：自动换行为多行完整显示；行数超出块内可用高度时逐级缩小字号（12.5sp -> 9sp）适配，不截断文字
-        float titleSize = 12.5f * scaled;
+        float titleSize = 12f * scaled;
         float minTitleSize = 9f * scaled;
         StaticLayout title = null;
         while (titleSize >= minTitleSize) {

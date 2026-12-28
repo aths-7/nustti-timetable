@@ -22,7 +22,7 @@
             android:orientation="horizontal"
             android:paddingStart="16dp"
             android:paddingTop="12dp"
-            android:paddingEnd="12dp"
+            android:paddingEnd="16dp"
             android:paddingBottom="12dp">
 
             <LinearLayout
@@ -36,14 +36,14 @@
                     android:layout_height="wrap_content"
                     android:text="考试安排"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textSize="16sp"
+                    android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/tvExamsSummary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="8dp"
                     android:textColor="@color/text_secondary_bright"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -61,7 +61,7 @@
             android:id="@+id/rowElectricity"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_settings_row"
             android:clickable="true"
             android:focusable="true"
@@ -69,7 +69,7 @@
             android:orientation="horizontal"
             android:paddingStart="16dp"
             android:paddingTop="12dp"
-            android:paddingEnd="12dp"
+            android:paddingEnd="16dp"
             android:paddingBottom="12dp">
 
             <LinearLayout
@@ -83,14 +83,14 @@
                     android:layout_height="wrap_content"
                     android:text="宿舍电费"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textSize="16sp"
+                    android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/tvElectricitySummary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="8dp"
                     android:textColor="@color/text_secondary_bright"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -108,7 +108,7 @@
             android:id="@+id/rowEducation"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_settings_row"
             android:clickable="true"
             android:focusable="true"
@@ -116,7 +116,7 @@
             android:orientation="horizontal"
             android:paddingStart="16dp"
             android:paddingTop="12dp"
-            android:paddingEnd="12dp"
+            android:paddingEnd="16dp"
             android:paddingBottom="12dp">
 
             <LinearLayout
@@ -130,14 +130,14 @@
                     android:layout_height="wrap_content"
                     android:text="教育信息"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textSize="16sp"
+                    android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/tvEducationSummary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="8dp"
                     android:textColor="@color/text_secondary_bright"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -155,7 +155,7 @@
             android:id="@+id/rowAppearance"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_settings_row"
             android:clickable="true"
             android:focusable="true"
@@ -163,7 +163,7 @@
             android:orientation="horizontal"
             android:paddingStart="16dp"
             android:paddingTop="12dp"
-            android:paddingEnd="12dp"
+            android:paddingEnd="16dp"
             android:paddingBottom="12dp">
 
             <LinearLayout
@@ -177,14 +177,14 @@
                     android:layout_height="wrap_content"
                     android:text="外观"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textSize="16sp"
+                    android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/tvAppearanceSummary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="8dp"
                     android:textColor="@color/text_secondary_bright"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -197,12 +197,12 @@
                 android:textSize="18sp" />
         </LinearLayout>
 
-        <!-- 关于与更新：次级菜单入口（AboutActivity），与外观行同款玻璃卡片样式 -->
+        <!-- 关于与更新：次级菜单入口（AboutActivity），与外观行同款纸面卡片样式 -->
         <LinearLayout
             android:id="@+id/rowAbout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_settings_row"
             android:clickable="true"
             android:focusable="true"
@@ -210,7 +210,7 @@
             android:orientation="horizontal"
             android:paddingStart="16dp"
             android:paddingTop="12dp"
-            android:paddingEnd="12dp"
+            android:paddingEnd="16dp"
             android:paddingBottom="12dp">
 
             <LinearLayout
@@ -224,14 +224,14 @@
                     android:layout_height="wrap_content"
                     android:text="关于与更新"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textSize="16sp"
+                    android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/tvAboutSummary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="8dp"
                     android:textColor="@color/text_secondary_bright"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -249,7 +249,7 @@
             android:id="@+id/rowCache"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_settings_row"
             android:clickable="true"
             android:focusable="true"
@@ -257,7 +257,7 @@
             android:orientation="horizontal"
             android:paddingStart="16dp"
             android:paddingTop="12dp"
-            android:paddingEnd="12dp"
+            android:paddingEnd="16dp"
             android:paddingBottom="12dp">
 
             <LinearLayout
@@ -271,14 +271,14 @@
                     android:layout_height="wrap_content"
                     android:text="本地缓存"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textSize="16sp"
+                    android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/tvCacheSummary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="8dp"
                     android:textColor="@color/text_secondary_bright"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -296,7 +296,7 @@
             android:id="@+id/rowDataSource"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_settings_row"
             android:clickable="true"
             android:focusable="true"
@@ -304,7 +304,7 @@
             android:orientation="horizontal"
             android:paddingStart="16dp"
             android:paddingTop="12dp"
-            android:paddingEnd="12dp"
+            android:paddingEnd="16dp"
             android:paddingBottom="12dp">
 
             <LinearLayout
@@ -318,14 +318,14 @@
                     android:layout_height="wrap_content"
                     android:text="数据来源"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textSize="16sp"
+                    android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/tvDataSourceSummary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="8dp"
                     android:textColor="@color/text_secondary_bright"
                     android:textSize="12sp" />
             </LinearLayout>

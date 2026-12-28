@@ -31,20 +31,21 @@ import edu.nustti.timetable.model.TimetableResult;
 public final class WidgetBitmapRenderer {
 
     private static final int[] BLOCK_COLORS = {
-            Color.parseColor("#3B82F6"), Color.parseColor("#10B981"), Color.parseColor("#F59E0B"),
-            Color.parseColor("#EF4444"), Color.parseColor("#8B5CF6"), Color.parseColor("#06B6D4"),
-            Color.parseColor("#EC4899"), Color.parseColor("#84CC16"), Color.parseColor("#6366F1"),
-            Color.parseColor("#F97316")
+            0xFFC6D9EE, 0xFFCFE1BC, 0xFFF1D49A, 0xFFEDC4BF, 0xFFD5C7E8, 0xFFB7DAD4
     };
 
-    private static final int BG_COLOR = Color.parseColor("#0F172A");
-    private static final int HEADER_BG = Color.parseColor("#1E293B");
-    private static final int HEADER_TEXT = Color.parseColor("#F1F5F9");
-    private static final int TODAY_HEADER_BG = Color.parseColor("#1D4ED8");
-    private static final int GRID_LINE = Color.parseColor("#334155");
-    private static final int LABEL_TEXT = Color.parseColor("#94A3B8");
-    private static final int BLOCK_TEXT = Color.WHITE;
-    private static final int EMPTY_TEXT = Color.parseColor("#475569");
+    /** 纸面主题：与 App 内 WeekGridView 共用同一套颜色。 */
+    private static final int BG_COLOR = Color.parseColor("#FFFDF8");
+    private static final int HEADER_BG = Color.parseColor("#F1ECE2");
+    private static final int HEADER_TEXT = Color.parseColor("#5E554A");
+    private static final int HEADER_TEXT_TODAY = Color.parseColor("#1F1B16");
+    private static final int TODAY_ACCENT = Color.parseColor("#F5C84B");
+    private static final int TODAY_BAND = 0x40F5C84B;
+    private static final int GRID_LINE = Color.parseColor("#E7E0D3");
+    private static final int LABEL_TEXT = Color.parseColor("#5E554A");
+    private static final int BLOCK_TEXT = Color.parseColor("#1F1B16");
+    private static final int ROOM_TEXT = Color.parseColor("#5E554A");
+    private static final int EMPTY_TEXT = Color.parseColor("#7B7266");
 
     private static final String[] WEEKDAY_NAMES = {"周一", "周二", "周三", "周四", "周五", "周六", "周日"};
 
@@ -101,14 +102,28 @@ public final class WidgetBitmapRenderer {
         textPaint.setTextSize(12 * dp);
         textPaint.setTextAlign(Paint.Align.CENTER);
 
-        // 星期标签
+        // 荧光笔：竖向划过今天这一列（与 App 内一致）
+        Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
+        band.setColor(TODAY_BAND);
+        band.setAlpha(Math.round(bgAlpha * (0x40 / 255f)));
+        if (todayWeekday >= 1 && todayWeekday <= 7) {
+            canvas.drawRect(labelW + (todayWeekday - 1) * colW + 2 * dp, headerH,
+                    labelW + todayWeekday * colW - 2 * dp, height, band);
+        }
+
+        // 星期标签：今天用荧光笔色块托住墨色字
+        Paint chip = new Paint(Paint.ANTI_ALIAS_FLAG);
+        chip.setColor(TODAY_ACCENT);
+        chip.setAlpha(bgAlpha);
         for (int i = 0; i < 7; i++) {
             float cx = labelW + i * colW + colW / 2f;
-            if (i + 1 == todayWeekday) {
-                Paint highlight = new Paint(Paint.ANTI_ALIAS_FLAG);
-                highlight.setColor(TODAY_HEADER_BG);
-                highlight.setAlpha(bgAlpha);
-                canvas.drawRect(labelW + i * colW, 0, labelW + (i + 1) * colW, headerH, highlight);
+            boolean today = (i + 1 == todayWeekday);
+            if (today) {
+                canvas.drawRoundRect(new RectF(labelW + i * colW + 4 * dp, 4 * dp,
+                        labelW + (i + 1) * colW - 4 * dp, headerH - 4 * dp), 6 * dp, 6 * dp, chip);
+                textPaint.setColor(HEADER_TEXT_TODAY);
+            } else {
+                textPaint.setColor(HEADER_TEXT);
             }
             float baseline = headerH / 2f - (textPaint.descent() + textPaint.ascent()) / 2f;
             canvas.drawText(WEEKDAY_NAMES[i], cx, baseline, textPaint);
@@ -144,21 +159,20 @@ public final class WidgetBitmapRenderer {
             }
         }
 
-        // 课程块：保持与 App 内 WeekGridView 一致的默认 85% 透明度
+        // 课程块：纸签色（不透明，保证窄格里也清晰）
         Paint blockPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         blockPaint.setStyle(Paint.Style.FILL);
-        int blockAlpha = Math.round(0.85f * 255);
+        int blockAlpha = 255;
 
         TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         titlePaint.setColor(BLOCK_TEXT);
-        titlePaint.setFakeBoldText(true);
-        titlePaint.setShadowLayer(2 * dp, 0, 1 * dp, 0xB3000000);
+        titlePaint.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+                android.graphics.Typeface.NORMAL));
 
-        // 教室文字：与 App 内一致（浅色、@前缀、过长省略），显示在课程名下方
+        // 教室文字：墨灰、@ 前缀、过长省略
         TextPaint roomPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        roomPaint.setColor(Color.parseColor("#F1F5F9"));
+        roomPaint.setColor(ROOM_TEXT);
         roomPaint.setTextSize(9 * dp);
-        roomPaint.setShadowLayer(1.5f * dp, 0, 1 * dp, 0xB3000000);
 
         for (Map.Entry<String, List<Course>> entry : slotGroups.entrySet()) {
             Course course = entry.getValue().get(0);

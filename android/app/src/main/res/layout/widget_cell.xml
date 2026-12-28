@@ -18,9 +18,9 @@
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="2"
-        android:textColor="#FFFFFF"
+        android:textColor="#1F1B16"
         android:textSize="9sp"
-        android:textStyle="bold" />
+        android:fontFamily="sans-serif-medium" />
 
     <TextView
         android:id="@+id/wc_more"
@@ -29,7 +29,7 @@
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
-        android:textColor="#9FB3CE"
+        android:textColor="#7B7266"
         android:textSize="8sp"
         android:visibility="gone" />
 </LinearLayout>

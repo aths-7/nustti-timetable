@@ -43,10 +43,10 @@ public class SessionStore {
     /** 低电量提醒阈值（度）。 */
     public static final float ELEC_LOW_THRESHOLD = 20f;
 
-    /** 课程文字颜色默认值：白色（与课程块深色底配套，保证可读）。 */
-    public static final int DEFAULT_COURSE_TEXT_COLOR = 0xFFFFFFFF;
-    /** 顶部主题颜色默认值：品牌蓝。 */
-    public static final int DEFAULT_THEME_COLOR = 0xFF1D4ED8;
+    /** 课程文字颜色默认值：墨色（纸面课程块配套色）。 */
+    public static final int DEFAULT_COURSE_TEXT_COLOR = 0xFF1F1B16;
+    /** 顶部主题颜色默认值：荧光笔黄（仅在极少数点缀处使用）。 */
+    public static final int DEFAULT_THEME_COLOR = 0xFFF5C84B;
     /** 桌面小组件整体不透明度默认值（100 = 完全不透明）。 */
     public static final int DEFAULT_WIDGET_ALPHA_PERCENT = 100;
     /** 小组件不透明度下限，避免调到完全看不见。 */

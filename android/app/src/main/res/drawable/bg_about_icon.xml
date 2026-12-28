@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 关于页应用图标占位：品牌蓝圆角块 -->
+<!-- 应用标识：墨色方块 + 纸白字 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#1D4ED8" />
-    <corners android:radius="16dp" />
+    <solid android:color="@color/ink" />
+    <corners android:radius="12dp" />
 </shape>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 外观详情页：深紫渐变背景 + 半透明玻璃卡片，标题栏含返回 -->
+<!-- 外观详情页：纸面背景 + 纸面卡片（发丝边），标题栏含返回 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -22,7 +22,7 @@
             android:gravity="center"
             android:text="‹"
             android:textSize="30sp"
-            android:textColor="#E5E7EB"
+            android:textColor="#5E554A"
             android:clickable="true"
             android:focusable="true"
             android:background="?attr/selectableItemBackgroundBorderless" />
@@ -32,9 +32,9 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="外观"
-            android:textSize="17sp"
-            android:textStyle="bold"
-            android:textColor="#F9FAFB" />
+            android:textSize="18sp"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#1F1B16" />
     </LinearLayout>
 
     <ScrollView
@@ -61,9 +61,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="背景"
-                    android:textColor="#F9FAFB"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textColor="#1F1B16"
+                    android:textSize="16sp"
+                    android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/tvBgStatus"
@@ -71,7 +71,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="4dp"
-                    android:textColor="#9CA3AF"
+                    android:textColor="#7B7266"
                     android:textSize="13sp" />
 
                 <TextView
@@ -79,7 +79,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:text="背景显示模式"
-                    android:textColor="#E5E7EB"
+                    android:textColor="#5E554A"
                     android:textSize="14sp" />
 
                 <Spinner
@@ -119,9 +119,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="课程文字"
-                    android:textColor="#F9FAFB"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textColor="#1F1B16"
+                    android:textSize="16sp"
+                    android:fontFamily="sans-serif-medium" />
 
                 <LinearLayout
                     android:id="@+id/rowFontColor"
@@ -139,7 +139,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="字体颜色"
-                        android:textColor="#E5E7EB"
+                        android:textColor="#5E554A"
                         android:textSize="14sp" />
 
                     <View
@@ -154,7 +154,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:text="课程字体"
-                    android:textColor="#E5E7EB"
+                    android:textColor="#5E554A"
                     android:textSize="14sp" />
 
                 <Spinner
@@ -184,16 +184,16 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="课程块透明度"
-                        android:textColor="#F9FAFB"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
+                        android:textColor="#1F1B16"
+                        android:textSize="16sp"
+                        android:fontFamily="sans-serif-medium" />
 
                     <TextView
                         android:id="@+id/btnResetBlockAlpha"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="恢复默认"
-                        android:textColor="#93C5FD"
+                        android:textColor="#6B4E00"
                         android:textSize="13sp"
                         android:clickable="true"
                         android:focusable="true"
@@ -205,7 +205,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:textColor="#9CA3AF"
+                    android:textColor="#7B7266"
                     android:textSize="13sp" />
 
                 <SeekBar
@@ -220,7 +220,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="数值越低越透明（默认 85%）"
-                    android:textColor="#9CA3AF"
+                    android:textColor="#7B7266"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -244,16 +244,16 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="小组件透明度"
-                        android:textColor="#F9FAFB"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
+                        android:textColor="#1F1B16"
+                        android:textSize="16sp"
+                        android:fontFamily="sans-serif-medium" />
 
                     <TextView
                         android:id="@+id/btnResetWidgetAlpha"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="恢复默认"
-                        android:textColor="#93C5FD"
+                        android:textColor="#6B4E00"
                         android:textSize="13sp"
                         android:clickable="true"
                         android:focusable="true"
@@ -265,7 +265,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:textColor="#9CA3AF"
+                    android:textColor="#7B7266"
                     android:textSize="13sp" />
 
                 <SeekBar
@@ -280,7 +280,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="数值越低越透明，可透出桌面壁纸（默认 100%）"
-                    android:textColor="#9CA3AF"
+                    android:textColor="#7B7266"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>

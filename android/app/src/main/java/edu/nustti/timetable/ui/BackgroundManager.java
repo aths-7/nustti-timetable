@@ -125,10 +125,8 @@ public final class BackgroundManager {
             return null;
         }
         boolean crop = MODE_CROP.equals(scaleMode(context));
-        return new LayerDrawable(new Drawable[]{
-                new BgScaleDrawable(bitmap, crop),
-                new ColorDrawable(0x66000000)
-        });
+        // 纸面主题：壁纸只作为课表纸后方的衬底，不再叠加深色遮罩
+        return new BgScaleDrawable(bitmap, crop);
     }
 
     /** 采样解码，避免超大图 OOM。 */

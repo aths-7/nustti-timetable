@@ -1,9 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.NusttiTimetable" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/brand</item>
-        <item name="colorPrimaryDark">@color/brand_dark</item>
-        <item name="colorOnPrimary">@color/white</item>
-        <item name="android:statusBarColor" tools:targetApi="l">@color/brand_dark</item>
+<resources>
+    <!-- 课表纸主题：强制浅色纸面，状态栏随纸面着色并配深色图标 -->
+    <style name="Theme.NusttiTimetable" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/ink</item>
+        <item name="colorOnPrimary">@color/paper_card</item>
+        <item name="colorPrimaryContainer">@color/paper_raised</item>
+        <item name="colorOnPrimaryContainer">@color/ink</item>
+        <item name="colorSecondary">@color/ink_secondary</item>
+        <item name="colorOnSecondary">@color/paper_card</item>
+        <item name="colorSurface">@color/paper_card</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorSurfaceVariant">@color/paper_raised</item>
+        <item name="colorOnSurfaceVariant">@color/ink_secondary</item>
+        <item name="colorOutline">@color/ink_muted</item>
+        <item name="colorOutlineVariant">@color/hairline</item>
+        <item name="android:colorBackground">@color/paper_bg</item>
+        <item name="android:windowBackground">@color/paper_bg</item>
+        <item name="android:statusBarColor">@color/paper_bg</item>
+        <item name="android:navigationBarColor">@color/paper_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

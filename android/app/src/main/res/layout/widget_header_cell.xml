@@ -9,6 +9,6 @@
     android:ellipsize="end"
     android:gravity="center"
     android:singleLine="true"
-    android:textColor="#FFFFFF"
+    android:textColor="#5E554A"
     android:textSize="10sp"
-    android:textStyle="bold" />
+    android:fontFamily="sans-serif-medium" />

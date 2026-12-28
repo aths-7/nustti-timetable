@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 设置页次级菜单行：半透明玻璃卡片（与关于页卡片同语言，深紫底上呈浅白雾面） -->
+<!-- 设置页菜单行：与信息卡片同一语言，纸面色 + 发丝描边 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#30FFFFFF" />
+    <solid android:color="@color/paper_card" />
     <corners android:radius="14dp" />
+    <stroke android:width="1dp" android:color="@color/hairline" />
 </shape>

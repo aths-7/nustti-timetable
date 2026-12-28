@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- 主界面：顶部纸面标题栏 + 内容页 + 底部纸面导航栏（导航栏在文档流内，不遮挡课表） -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/transparent">
+    android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/contentHost"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:orientation="vertical">
 
-        <!-- 顶部液态玻璃标题栏：标题文字 + 右上三点独立小玻璃容器（自绘玻璃，主题色氛围层） -->
         <edu.nustti.timetable.ui.GlassToolbarView
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize" />
+            android:layout_height="56dp" />
 
         <androidx.viewpager2.widget.ViewPager2
             android:id="@+id/viewPager"
@@ -24,13 +24,8 @@
             android:layout_weight="1" />
     </LinearLayout>
 
-    <!-- 苹果 Dock 样式液态玻璃导航栏：悬浮内容之上、水平居中、左右留边距。
-         左右留边由 DockBarView 内部子层（模糊层全宽铺满、雾面 mask 与图标行 margin 32dp）实现，
-         不在根布局留 padding，避免 padding 区露出模糊层矩形边缘导致左右露白 -->
     <edu.nustti.timetable.ui.DockBarView
         android:id="@+id/dockBar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:paddingBottom="30dp" />
-</FrameLayout>
+        android:layout_height="wrap_content" />
+</LinearLayout>

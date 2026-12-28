@@ -1,13 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  课表纸 + 荧光笔 配色（unslop 方向：纸墨 / 荧光笔）
+  纸面暖白为唯一底色，墨色承担文字层级，荧光笔黄只出现在「今天」与少数重点上。
+-->
 <resources>
-    <color name="brand">#1D4ED8</color>
-    <color name="brand_dark">#0F172A</color>
-    <color name="surface">#FFFFFF</color>
-    <color name="surface_dark">#1E293B</color>
-    <color name="grid_line">#D8DEE9</color>
-    <color name="text_primary">#0F172A</color>
-    <color name="text_secondary">#64748B</color>
-    <color name="text_secondary_bright">#C7D2E3</color>
+    <!-- 基础色（沿用旧引用名，值改为纸面体系，避免散落引用断链） -->
+    <color name="brand">#1F1B16</color>
+    <color name="brand_dark">#F7F4EE</color>
+    <color name="surface">#FFFDF8</color>
+    <color name="surface_dark">#EFE9DF</color>
+    <color name="grid_line">#E7E0D3</color>
+    <color name="text_primary">#1F1B16</color>
+    <color name="text_secondary">#5E554A</color>
+    <color name="text_secondary_bright">#5E554A</color>
+    <color name="text_muted">#7B7266</color>
     <color name="white">#FFFFFFFF</color>
     <color name="black">#FF000000</color>
+
+    <!-- 纸面中性阶 -->
+    <color name="paper_bg">#F7F4EE</color>
+    <color name="paper_card">#FFFDF8</color>
+    <color name="paper_raised">#EFE9DF</color>
+    <color name="paper_inset">#F1ECE2</color>
+    <color name="ink">#1F1B16</color>
+    <color name="ink_secondary">#5E554A</color>
+    <color name="ink_muted">#7B7266</color>
+    <color name="hairline">#141F1B16</color>
+    <color name="hairline_strong">#241F1B16</color>
+
+    <!-- 荧光笔强调色：只用于「今天」、选中态与少量关键提示 -->
+    <color name="accent">#F5C84B</color>
+    <color name="accent_soft">#59F5C84B</color>
+    <color name="accent_ink">#6B4E00</color>
+
+    <!-- 语义色（克制，仅表意） -->
+    <color name="semantic_positive">#16A34A</color>
+    <color name="semantic_negative">#B3261E</color>
+    <color name="semantic_warning">#B45309</color>
 </resources>

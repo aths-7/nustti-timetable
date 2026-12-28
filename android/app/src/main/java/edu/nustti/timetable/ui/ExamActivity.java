@@ -201,12 +201,13 @@ public class ExamActivity extends AppCompatActivity {
         card.setPadding(pad, pad, pad, pad);
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setCornerRadius(dp(14));
-        bg.setColor(0x30FFFFFF);
+        bg.setCornerRadius(dp(12));
+        bg.setColor(0xFFFFFDF8);
+        bg.setStroke(Math.max(1, dp(1)), 0x141F1B16);
         card.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(10);
+        lp.bottomMargin = dp(8);
         card.setLayoutParams(lp);
 
         // 顶部：时间 + 倒计时
@@ -215,7 +216,7 @@ public class ExamActivity extends AppCompatActivity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         TextView tvTime = new TextView(this);
         tvTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        tvTime.setTextColor(0xFF93C5FD);
+        tvTime.setTextColor(0xFF5E554A);
         tvTime.setText(formatTimeLine(exam));
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -224,7 +225,7 @@ public class ExamActivity extends AppCompatActivity {
 
         TextView tvCountdown = new TextView(this);
         tvCountdown.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        tvCountdown.setTypeface(Typeface.DEFAULT_BOLD);
+        tvCountdown.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         tvCountdown.setTextColor(countdownColor(exam));
         tvCountdown.setText(countdownText(exam));
         top.addView(tvCountdown);
@@ -232,9 +233,9 @@ public class ExamActivity extends AppCompatActivity {
 
         // 课程名
         TextView tvCourse = new TextView(this);
-        tvCourse.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
-        tvCourse.setTypeface(Typeface.DEFAULT_BOLD);
-        tvCourse.setTextColor(0xFFF9FAFB);
+        tvCourse.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+        tvCourse.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tvCourse.setTextColor(0xFF1F1B16);
         tvCourse.setText(exam.course.isEmpty() ? "（未命名考试）" : exam.course);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -256,7 +257,7 @@ public class ExamActivity extends AppCompatActivity {
         if (!place.toString().isEmpty()) {
             TextView tvPlace = new TextView(this);
             tvPlace.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-            tvPlace.setTextColor(0xFFE5E7EB);
+            tvPlace.setTextColor(0xFF5E554A);
             tvPlace.setText(place.toString());
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -274,7 +275,7 @@ public class ExamActivity extends AppCompatActivity {
         if (extra.length() > 0) {
             TextView tvExtra = new TextView(this);
             tvExtra.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-            tvExtra.setTextColor(0xFFC7D2E3);
+            tvExtra.setTextColor(0xFF7B7266);
             tvExtra.setText(extra.toString());
             LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -286,7 +287,7 @@ public class ExamActivity extends AppCompatActivity {
         if (exam.startAt() == Long.MAX_VALUE && !exam.time.isEmpty()) {
             TextView tvRaw = new TextView(this);
             tvRaw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-            tvRaw.setTextColor(0xFFC7D2E3);
+            tvRaw.setTextColor(0xFF7B7266);
             tvRaw.setText("时间：" + exam.time);
             LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -358,17 +359,17 @@ public class ExamActivity extends AppCompatActivity {
     private int countdownColor(Exam exam) {
         String text = countdownText(exam);
         if ("已结束".equals(text)) {
-            return 0xFF9CA3AF;
+            return 0xFF7B7266;
         }
         if (text.endsWith("天后")) {
             try {
                 int days = Integer.parseInt(text.replace("天后", "").trim());
-                return days <= 3 ? 0xFFFCA5A5 : 0xFF86EFAC;
+                return days <= 3 ? 0xFFB3261E : 0xFF16A34A;
             } catch (Exception ignored) {
-                // 兜底用绿色
+                // 兜底用语义绿
             }
         }
-        return "进行中".equals(text) || "今天".equals(text) ? 0xFFFCA5A5 : 0xFF86EFAC;
+        return "进行中".equals(text) || "今天".equals(text) ? 0xFFB45309 : 0xFF16A34A;
     }
 
     private static int dayDiff(long from, long to) {
