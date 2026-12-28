@@ -36,7 +36,9 @@ public class DataSourceActivity extends AppCompatActivity {
                 + "地址：https://jwgl.nustti.edu.cn/jsxsd/\n"
                 + "登录：POST /jsxsd/xk/LoginToXk（学号 + 密码，无验证码）\n"
                 + "课表：GET /jsxsd/xskb/xskb_list.do?xnxq01id=学期\n"
-                + "说明：手机端直连官网，不经过任何中间服务端");
+                + "考试：教务系统「考试安排查询」页面（按表头关键字解析）\n"
+                + "电费：完美校园云支付网关（免登录，仅查询剩余电量，需先识别缴费参数并绑定宿舍）\n"
+                + "说明：手机端直连教务官网，不经过任何中间服务端");
 
         TextView tvState = findViewById(R.id.tvState);
         refreshState(tvState);

@@ -22,6 +22,26 @@ public class SessionStore {
     private static final String KEY_COURSE_FONT = "courseFont";
     private static final String KEY_THEME_COLOR = "themeColor";
     private static final String KEY_WIDGET_ALPHA_PERCENT = "widgetAlphaPercent";
+    private static final String KEY_EXAMS = "examsJson";
+    private static final String KEY_EXAMS_AT = "examsAt";
+    private static final String KEY_ELEC_API = "elecApiUrl";
+    private static final String KEY_ELEC_SCHOOL = "elecSchoolCode";
+    private static final String KEY_ELEC_PAYPRO = "elecPayProId";
+    private static final String KEY_ELEC_BIZ = "elecBizType";
+    private static final String KEY_ELEC_ROOM = "elecRoomVerify";
+    private static final String KEY_ELEC_ROOM_LABEL = "elecRoomLabel";
+    private static final String KEY_ELEC_QTY = "elecLastQty";
+    private static final String KEY_ELEC_UNIT = "elecLastUnit";
+    private static final String KEY_ELEC_AT = "elecLastAt";
+    private static final String KEY_ELEC_DESC = "elecLastDesc";
+
+    /** 完美校园云支付网关默认地址（电费查询）。 */
+    public static final String DEFAULT_ELEC_API =
+            "https://cloudpaygateway.17wanxiao.com/paygateway/smallpaygateway/trade";
+    /** 完美校园缴费业务类型：电 = 2（水 = 1）。 */
+    public static final String DEFAULT_ELEC_BIZ = "2";
+    /** 低电量提醒阈值（度）。 */
+    public static final float ELEC_LOW_THRESHOLD = 20f;
 
     /** 课程文字颜色默认值：白色（与课程块深色底配套，保证可读）。 */
     public static final int DEFAULT_COURSE_TEXT_COLOR = 0xFFFFFFFF;
@@ -139,8 +159,112 @@ public class SessionStore {
     }
 
     public void clearTimetable() {
-        prefs.edit().remove(KEY_CACHE).remove(KEY_CACHE_AT).remove(KEY_CACHE_FROM).apply();
+        prefs.edit().remove(KEY_CACHE).remove(KEY_CACHE_AT).remove(KEY_CACHE_FROM)
+                .remove(KEY_EXAMS).remove(KEY_EXAMS_AT).apply();
         notifyWidget();
+    }
+
+    // ------------------------------------------------------------------ //
+    // 考试安排缓存
+    // ------------------------------------------------------------------ //
+
+    public String loadExamsJson() {
+        return prefs.getString(KEY_EXAMS, "");
+    }
+
+    public long examsTime() {
+        return prefs.getLong(KEY_EXAMS_AT, 0L);
+    }
+
+    public void saveExams(String json) {
+        prefs.edit().putString(KEY_EXAMS, json == null ? "" : json)
+                .putLong(KEY_EXAMS_AT, System.currentTimeMillis()).apply();
+    }
+
+    // ------------------------------------------------------------------ //
+    // 宿舍电费（完美校园云支付网关）配置与最近一次查询结果
+    // ------------------------------------------------------------------ //
+
+    public String getElecApiUrl() {
+        String v = prefs.getString(KEY_ELEC_API, DEFAULT_ELEC_API);
+        return v == null || v.trim().isEmpty() ? DEFAULT_ELEC_API : v.trim();
+    }
+
+    public String getElecSchoolCode() {
+        return prefs.getString(KEY_ELEC_SCHOOL, "");
+    }
+
+    public String getElecPayProId() {
+        return prefs.getString(KEY_ELEC_PAYPRO, "");
+    }
+
+    public String getElecBizType() {
+        String v = prefs.getString(KEY_ELEC_BIZ, DEFAULT_ELEC_BIZ);
+        return v == null || v.trim().isEmpty() ? DEFAULT_ELEC_BIZ : v.trim();
+    }
+
+    public String getElecRoomVerify() {
+        return prefs.getString(KEY_ELEC_ROOM, "");
+    }
+
+    public String getElecRoomLabel() {
+        return prefs.getString(KEY_ELEC_ROOM_LABEL, "");
+    }
+
+    /** 学校/缴费项目参数是否已配置。 */
+    public boolean hasElecSchool() {
+        return !getElecSchoolCode().isEmpty() && !getElecPayProId().isEmpty();
+    }
+
+    /** 学校参数 + 房间是否都已配置，可直接查询电量。 */
+    public boolean hasElecRoom() {
+        return hasElecSchool() && !getElecRoomVerify().isEmpty();
+    }
+
+    public void setElecSchool(String apiUrl, String schoolCode, String payProId, String bizType) {
+        prefs.edit()
+                .putString(KEY_ELEC_API, apiUrl == null || apiUrl.trim().isEmpty() ? DEFAULT_ELEC_API : apiUrl.trim())
+                .putString(KEY_ELEC_SCHOOL, schoolCode == null ? "" : schoolCode.trim())
+                .putString(KEY_ELEC_PAYPRO, payProId == null ? "" : payProId.trim())
+                .putString(KEY_ELEC_BIZ, bizType == null || bizType.trim().isEmpty() ? DEFAULT_ELEC_BIZ : bizType.trim())
+                .apply();
+    }
+
+    public void setElecRoom(String roomVerify, String roomLabel) {
+        prefs.edit()
+                .putString(KEY_ELEC_ROOM, roomVerify == null ? "" : roomVerify.trim())
+                .putString(KEY_ELEC_ROOM_LABEL, roomLabel == null ? "" : roomLabel.trim())
+                .remove(KEY_ELEC_QTY).remove(KEY_ELEC_UNIT).remove(KEY_ELEC_AT).remove(KEY_ELEC_DESC)
+                .apply();
+    }
+
+    public void saveElecReading(String quantity, String unit, String description) {
+        prefs.edit()
+                .putString(KEY_ELEC_QTY, quantity == null ? "" : quantity)
+                .putString(KEY_ELEC_UNIT, unit == null ? "" : unit)
+                .putString(KEY_ELEC_DESC, description == null ? "" : description)
+                .putLong(KEY_ELEC_AT, System.currentTimeMillis())
+                .apply();
+    }
+
+    public String getElecQty() {
+        return prefs.getString(KEY_ELEC_QTY, "");
+    }
+
+    public String getElecUnit() {
+        return prefs.getString(KEY_ELEC_UNIT, "");
+    }
+
+    public String getElecDesc() {
+        return prefs.getString(KEY_ELEC_DESC, "");
+    }
+
+    public long elecTime() {
+        return prefs.getLong(KEY_ELEC_AT, 0L);
+    }
+
+    public void clearElecReading() {
+        prefs.edit().remove(KEY_ELEC_QTY).remove(KEY_ELEC_UNIT).remove(KEY_ELEC_AT).remove(KEY_ELEC_DESC).apply();
     }
 
     // ------------------------------------------------------------------ //

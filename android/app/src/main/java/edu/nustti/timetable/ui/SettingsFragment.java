@@ -15,9 +15,12 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
+import com.google.gson.Gson;
+
 import edu.nustti.timetable.R;
 import edu.nustti.timetable.data.SessionStore;
 import edu.nustti.timetable.edu.JwglSession;
+import edu.nustti.timetable.model.ExamResult;
 import edu.nustti.timetable.model.TimetableResult;
 
 /** 设置页：五个次级菜单入口（教育信息 / 外观 / 关于与更新 / 本地缓存 / 数据来源），各自跳转独立详情页。 */
@@ -31,6 +34,24 @@ public class SettingsFragment extends Fragment implements MainActivity.DataListe
     @Override
     public void onViewCreated(View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+
+        // 考试安排：次级菜单入口，点击进入考试安排页（教务系统官网查询）
+        View rowExams = view.findViewById(R.id.rowExams);
+        rowExams.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(requireContext(), ExamActivity.class));
+            }
+        });
+
+        // 宿舍电费：次级菜单入口，点击进入电费查询页（完美校园云支付网关）
+        View rowElectricity = view.findViewById(R.id.rowElectricity);
+        rowElectricity.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(requireContext(), ElectricityActivity.class));
+            }
+        });
 
         // 教育信息：次级菜单入口，点击打开独立详情页（学号/周次/学期/保存设置/刷新/演示/退出）
         View rowEducation = view.findViewById(R.id.rowEducation);
@@ -96,6 +117,14 @@ public class SettingsFragment extends Fragment implements MainActivity.DataListe
         MainActivity main = (MainActivity) requireActivity();
         SessionStore store = main.repository().store();
 
+        // 考试安排概要：缓存场次 + 更新时间
+        TextView tvExamsSummary = getView().findViewById(R.id.tvExamsSummary);
+        tvExamsSummary.setText(examSummary(store));
+
+        // 宿舍电费概要：宿舍名 + 最近一次剩余电量
+        TextView tvElecSummary = getView().findViewById(R.id.tvElectricitySummary);
+        tvElecSummary.setText(electricitySummary(store));
+
         // 教育信息概要：学号 + 当前周次 + 学期
         String studentId = store.getStudentId();
         String studentText = studentId.isEmpty() ? "未设置学号" : studentId;
@@ -123,6 +152,41 @@ public class SettingsFragment extends Fragment implements MainActivity.DataListe
         String loginText = JwglSession.ready() ? "已登录" : "未登录";
         TextView tvDataSourceSummary = getView().findViewById(R.id.tvDataSourceSummary);
         tvDataSourceSummary.setText("直连教务官网 · " + loginText + " · " + termText);
+    }
+
+    private static String examSummary(SessionStore store) {
+        long at = store.examsTime();
+        String json = store.loadExamsJson();
+        if (at <= 0 || json == null || json.isEmpty()) {
+            return "暂无缓存 · 点击查看";
+        }
+        try {
+            ExamResult r = new Gson().fromJson(json, ExamResult.class);
+            int n = r == null || r.exams == null ? 0 : r.exams.size();
+            String time = new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(at));
+            if (n == 0) {
+                return "暂无考试 · 更新于 " + time;
+            }
+            return n + " 场考试 · 更新于 " + time;
+        } catch (Exception e) {
+            return "点击查看考试安排";
+        }
+    }
+
+    private static String electricitySummary(SessionStore store) {
+        if (!store.hasElecRoom()) {
+            return "未配置宿舍 · 点击设置";
+        }
+        String label = store.getElecRoomLabel();
+        if (label == null || label.isEmpty()) {
+            label = "已绑定宿舍";
+        }
+        String qty = store.getElecQty();
+        if (qty == null || qty.isEmpty()) {
+            return label + " · 未查询";
+        }
+        String unit = store.getElecUnit();
+        return label + " · 剩余 " + qty + (unit == null || unit.isEmpty() ? "度" : unit);
     }
 
     private static String fontLabel(String font) {

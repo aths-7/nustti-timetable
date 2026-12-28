@@ -98,6 +98,14 @@ public class MainActivity extends AppCompatActivity {
                     @Override
                     public boolean onMenuItemClick(MenuItem item) {
                         int id = item.getItemId();
+                        if (id == R.id.action_exams) {
+                            startActivity(new Intent(MainActivity.this, ExamActivity.class));
+                            return true;
+                        }
+                        if (id == R.id.action_electricity) {
+                            startActivity(new Intent(MainActivity.this, ElectricityActivity.class));
+                            return true;
+                        }
                         if (id == R.id.action_refresh) {
                             refresh();
                             return true;

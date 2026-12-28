@@ -55,6 +55,16 @@
             android:exported="false"
             android:label="数据来源" />
 
+        <activity
+            android:name=".ui.ExamActivity"
+            android:exported="false"
+            android:label="考试安排" />
+
+        <activity
+            android:name=".ui.ElectricityActivity"
+            android:exported="false"
+            android:label="宿舍电费" />
+
         <receiver
             android:name=".widget.TimetableWidgetProvider"
             android:exported="true"

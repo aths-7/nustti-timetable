@@ -3,6 +3,16 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/action_exams"
+        android:title="考试安排"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_electricity"
+        android:title="宿舍电费"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_refresh"
         android:title="@string/action_refresh"
         app:showAsAction="never" />

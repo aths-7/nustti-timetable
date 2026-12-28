@@ -14,6 +14,7 @@ import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -26,7 +27,14 @@ import javax.net.ssl.SSLSession;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
+import org.jsoup.select.Elements;
+
+import edu.nustti.timetable.model.ExamResult;
 import edu.nustti.timetable.model.TimetableResult;
+import edu.nustti.timetable.parse.ExamParser;
 import edu.nustti.timetable.parse.TimetableParser;
 
 /**
@@ -603,5 +611,311 @@ public class JwglClient {
         }
         logs.add("课表读取完成，共 " + result.courses.size() + " 条课程记录");
         return result;
+    }
+
+    // ------------------------------------------------------------------ //
+    // 考试安排
+    // ------------------------------------------------------------------ //
+
+    /**
+     * 考试安排查询入口候选（正方 jsxsd 各版本常见路径）。
+     * 依次尝试；若均无数据，再从教务主框架页菜单里发现「考试安排/考试查询」链接兜底。
+     */
+    private static final String[] EXAM_CANDIDATES = {
+            "/jsxsd/kwgl/kscx_cxXsksxxIndex.do",
+            "/jsxsd/kwgl/kscx_cxXsksxxIndex.html",
+            "/jsxsd/kwgl/kscx_cxXsksxx.do",
+            "/jsxsd/xsks/xsksap_query",
+            "/jsxsd/kwgl/kscx_cxXsksxx_list.do",
+    };
+
+    private static final Pattern URL_IN_SCRIPT_RE = Pattern.compile(
+            "['\"]([^'\"]*?(?:kscx|kwgl|xsks)[^'\"]*?(\\.do|\\.html|\\.jsp)[^'\"]*)['\"]",
+            Pattern.CASE_INSENSITIVE);
+
+    /**
+     * 拉取并解析当前学生的考试安排。
+     *
+     * @param term 学期编号（xnxq01id，如 2025-2026-1）；为空表示使用教务页面默认学期
+     */
+    public ExamResult fetchExams(String term) {
+        logs.add("正在查询考试安排 ...");
+        LinkedHashSet<String> paths = new LinkedHashSet<>();
+        for (String c : EXAM_CANDIDATES) {
+            paths.add(c);
+        }
+        paths.addAll(discoverExamLinks());
+
+        ExamResult best = null;
+        String lastError = "";
+        for (String path : paths) {
+            try {
+                String html = get(path, null);
+                html = assertUsablePage(html);
+                ExamResult r = tryExamPage(html, path, term, 0);
+                if (r == null) {
+                    continue;
+                }
+                if (!r.exams.isEmpty()) {
+                    finalizeExamResult(r, term);
+                    logs.add("考试安排读取完成，共 " + r.exams.size() + " 场考试");
+                    return r;
+                }
+                if (best == null) {
+                    best = r;
+                }
+            } catch (LoginException e) {
+                throw e;
+            } catch (Exception e) {
+                lastError = e.getMessage() == null ? e.toString() : e.getMessage();
+            }
+        }
+        if (best != null) {
+            finalizeExamResult(best, term);
+            logs.add(best.message == null ? "暂无考试安排" : best.message);
+            return best;
+        }
+        throw new JwglException("查询考试安排失败："
+                + (lastError.isEmpty() ? "未在教务系统中找到考试查询入口" : lastError));
+    }
+
+    /** 校验页面仍是登录后的业务页面，返回原页面（非登录/改密页）。 */
+    private String assertUsablePage(String html) {
+        if (isForceChangePasswordPage(html)) {
+            loggedIn = false;
+            throw new LoginException(FORCE_CHANGE_PWD_MSG);
+        }
+        if (isLoginPage(html)) {
+            loggedIn = false;
+            throw new LoginException("登录状态已失效，请重新登录");
+        }
+        return html;
+    }
+
+    private void finalizeExamResult(ExamResult r, String term) {
+        r.term = term == null ? "" : term;
+        if ((r.termLabel == null || r.termLabel.isEmpty()) && term != null && !term.isEmpty()) {
+            r.termLabel = term;
+        }
+        if ((r.message == null || r.message.isEmpty()) && r.exams.isEmpty()) {
+            r.message = "当前学期暂无考试安排（教务尚未发布或本学期无集中考试）";
+        }
+    }
+
+    /** 页面是否像考试查询页：包含「考试」并且带表格或查询表单。 */
+    private boolean looksLikeExamPage(String html) {
+        if (html == null || html.isEmpty()) {
+            return false;
+        }
+        if (!html.contains("考试")) {
+            return false;
+        }
+        return html.contains("<table") || html.contains("<form") || html.contains("kscx") || html.contains("kwgl");
+    }
+
+    /**
+     * 解析考试页；若只是查询表单（尚未提交），自动填好学期并提交一次后再解析。
+     */
+    private ExamResult tryExamPage(String html, String path, String term, int depth) {
+        if (!looksLikeExamPage(html)) {
+            return null;
+        }
+        ExamResult r = ExamParser.parseHtml(html);
+        if (!r.exams.isEmpty()) {
+            return r;
+        }
+        if (depth >= 1) {
+            return r;
+        }
+        Document doc;
+        try {
+            doc = Jsoup.parse(html);
+        } catch (Exception e) {
+            return r;
+        }
+        Element form = pickExamForm(doc);
+        if (form == null) {
+            return r;
+        }
+        Map<String, String> fields = collectFormFields(form, term);
+        String action = form.attr("action");
+        String target;
+        try {
+            if (action == null || action.trim().isEmpty()) {
+                target = path;
+            } else {
+                String a = action.trim();
+                target = a.startsWith("http") ? a : new URL(new URL(base + "/jsxsd/"), a).toString();
+            }
+        } catch (Exception e) {
+            target = path;
+        }
+        String method = form.attr("method");
+        String html2;
+        try {
+            if ("post".equalsIgnoreCase(method)) {
+                html2 = post(target, fields);
+            } else {
+                html2 = get(target, fields);
+            }
+        } catch (Exception e) {
+            return r;
+        }
+        html2 = assertUsablePage(html2);
+        this.lastPage = html2;
+        ExamResult r2 = tryExamPage(html2, target, term, depth + 1);
+        return r2 != null ? r2 : r;
+    }
+
+    /** 挑选考试查询表单：优先 action/文本含考试关键字或学期下拉框的表单。 */
+    private Element pickExamForm(Document doc) {
+        Elements forms = doc.select("form");
+        if (forms.isEmpty()) {
+            return null;
+        }
+        for (Element form : forms) {
+            String hint = (form.attr("action") + " " + form.attr("id") + " " + form.attr("name")).toLowerCase();
+            if (hint.contains("kscx") || hint.contains("kwgl") || hint.contains("xsks")) {
+                return form;
+            }
+        }
+        for (Element form : forms) {
+            if (form.text().contains("考试") || form.select("select[name*=xnxq]").size() > 0) {
+                return form;
+            }
+        }
+        return forms.first();
+    }
+
+    /** 采集表单全部字段；学期类下拉框优先选中 term 对应项。 */
+    private Map<String, String> collectFormFields(Element form, String term) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        for (Element input : form.select("input[name]")) {
+            String type = input.attr("type").toLowerCase();
+            String name = input.attr("name");
+            if (name.isEmpty() || input.hasAttr("disabled")) {
+                continue;
+            }
+            if ("submit".equals(type) || "button".equals(type) || "image".equals(type)
+                    || "reset".equals(type) || "file".equals(type)) {
+                continue;
+            }
+            if (("checkbox".equals(type) || "radio".equals(type)) && !input.hasAttr("checked")) {
+                continue;
+            }
+            fields.put(name, input.attr("value"));
+        }
+        boolean hasTermField = false;
+        for (Element select : form.select("select[name]")) {
+            String name = select.attr("name");
+            if (select.hasAttr("disabled")) {
+                continue;
+            }
+            Elements options = select.select("option");
+            if (options.isEmpty()) {
+                continue;
+            }
+            String lower = name.toLowerCase();
+            boolean termField = lower.contains("xnxq") || lower.contains("xqid") || lower.contains("kksj")
+                    || lower.contains("term") || lower.equals("xq") || lower.contains("xqlb");
+            if (termField) {
+                hasTermField = true;
+            }
+            String chosen = null;
+            if (term != null && !term.isEmpty() && termField) {
+                // 1) 选项值完全等于学期编号
+                for (Element opt : options) {
+                    if (term.equals(opt.attr("value").trim())) {
+                        chosen = opt.attr("value");
+                        break;
+                    }
+                }
+                // 2) 选项文本包含学期编号（如「2025-2026学年第一学期」）
+                if (chosen == null) {
+                    for (Element opt : options) {
+                        if (opt.text().replace(" ", "").contains(term.replace(" ", ""))) {
+                            chosen = opt.attr("value");
+                            break;
+                        }
+                    }
+                }
+            }
+            if (chosen == null) {
+                Element selected = select.select("option[selected]").first();
+                if (selected == null) {
+                    selected = options.first();
+                }
+                chosen = selected.attr("value");
+            }
+            fields.put(name, chosen == null ? "" : chosen);
+        }
+        for (Element ta : form.select("textarea[name]")) {
+            fields.put(ta.attr("name"), ta.text());
+        }
+        if (term != null && !term.isEmpty() && !hasTermField) {
+            fields.put("xnxq01id", term);
+        }
+        return fields;
+    }
+
+    /** 从教务主框架页/菜单里发现考试查询入口链接。 */
+    private List<String> discoverExamLinks() {
+        List<String> out = new ArrayList<>();
+        String[] pages = {
+                "/jsxsd/framework/xsMain_new.jsp?t1=1",
+                "/jsxsd/framework/xsMain.jsp",
+                "/jsxsd/framework/main.jsp",
+        };
+        for (String p : pages) {
+            try {
+                String html = get(p, null);
+                if (html == null || html.isEmpty() || isLoginPage(html) || isForceChangePasswordPage(html)) {
+                    continue;
+                }
+                Document doc = Jsoup.parse(html);
+                for (Element el : doc.select("a[href], [onclick]")) {
+                    String text = el.text();
+                    String href = el.attr("href");
+                    String onclick = el.attr("onclick");
+                    String hay = (text + " " + href + " " + onclick).toLowerCase();
+                    boolean examText = text.contains("考试") && !text.contains("成绩")
+                            && !text.contains("等级") && !text.contains("社会");
+                    if (!examText && !hay.contains("kscx") && !hay.contains("kwgl") && !hay.contains("xsks")) {
+                        continue;
+                    }
+                    String url = extractExamUrl(href, onclick);
+                    if (url != null && !out.contains(url)) {
+                        out.add(url);
+                    }
+                }
+            } catch (Exception ignored) {
+                // 菜单页不可用时继续尝试其它候选入口
+            }
+        }
+        return out;
+    }
+
+    private String extractExamUrl(String href, String onclick) {
+        String h = href == null ? "" : href.trim();
+        if (h.startsWith("/") || h.startsWith("http")) {
+            return h;
+        }
+        String src = onClickText(onclick);
+        if (src.isEmpty()) {
+            return null;
+        }
+        Matcher m = URL_IN_SCRIPT_RE.matcher(src);
+        if (m.find()) {
+            String u = m.group(1);
+            if (u.startsWith("http") || u.startsWith("/")) {
+                return u;
+            }
+            return "/jsxsd/" + (u.startsWith("jsxsd/") ? u.substring(6) : u);
+        }
+        return null;
+    }
+
+    private String onClickText(String onclick) {
+        return onclick == null ? "" : onclick;
     }
 }
