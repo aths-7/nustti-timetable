@@ -24,12 +24,15 @@ import edu.nustti.timetable.R;
  */
 public class DockBarView extends LinearLayout {
 
-    /** Dock 图标点击回调（position：0 整周 / 1 今日 / 2 设置）。 */
+    /** Dock 图标点击回调（position：0 整周 / 1 今日 / 2 电费 / 3 设置；电费为动作项，不占页签选中态）。 */
     public interface OnDockItemSelectedListener {
         void onDockItemSelected(int position);
     }
 
-    private static final int ITEM_COUNT = 3;
+    /** 电费项：打开独立页面（ElectricityActivity），不改变当前选中的页签。 */
+    public static final int ITEM_ELECTRICITY = 2;
+
+    private static final int ITEM_COUNT = 4;
     private static final int COLOR_INK = 0xFF1F1B16;
     private static final int COLOR_MUTED = 0xFF7B7266;
     private static final int COLOR_ACCENT = 0xFFF5C84B;
@@ -59,8 +62,9 @@ public class DockBarView extends LinearLayout {
     }
 
     private void buildItems(Context context) {
-        int[] iconRes = {R.drawable.ic_dock_week, R.drawable.ic_dock_today, R.drawable.ic_dock_settings};
-        String[] labels = {"整周", "今日", "设置"};
+        int[] iconRes = {R.drawable.ic_dock_week, R.drawable.ic_dock_today,
+                R.drawable.ic_dock_electricity, R.drawable.ic_dock_settings};
+        String[] labels = {"整周", "今日", "电费", "设置"};
         int itemH = dp(64);
         for (int i = 0; i < ITEM_COUNT; i++) {
             LinearLayout item = new LinearLayout(context);
@@ -106,6 +110,14 @@ public class DockBarView extends LinearLayout {
             item.setOnClickListener(new OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (position == ITEM_ELECTRICITY) {
+                        // 动作项：只做按压反馈并通知宿主打开页面，不改变页签选中态
+                        bounceIcon(position);
+                        if (listener != null) {
+                            listener.onDockItemSelected(position);
+                        }
+                        return;
+                    }
                     select(position, true);
                 }
             });
@@ -143,7 +155,7 @@ public class DockBarView extends LinearLayout {
 
     /** 点击 Dock 图标：切换页面并播放一次轻微的按压缩放。 */
     public void select(int index, boolean animate) {
-        if (index < 0 || index >= ITEM_COUNT) {
+        if (index < 0 || index >= ITEM_COUNT || index == ITEM_ELECTRICITY) {
             return;
         }
         boolean changed = index != selectedIndex;
@@ -152,6 +164,20 @@ public class DockBarView extends LinearLayout {
             listener.onDockItemSelected(index);
         }
         updateItems(animate && changed);
+    }
+
+    private void bounceIcon(int index) {
+        if (index < 0 || index >= ITEM_COUNT) {
+            return;
+        }
+        final ImageView icon = itemIcons[index];
+        icon.animate().cancel();
+        icon.setScaleX(0.94f);
+        icon.setScaleY(0.94f);
+        icon.animate().scaleX(1f).scaleY(1f)
+                .setDuration(160)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
     }
 
     private void updateItems(boolean animate) {
@@ -164,14 +190,7 @@ public class DockBarView extends LinearLayout {
                     ? Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     : Typeface.DEFAULT);
             if (selected && animate) {
-                final ImageView icon = itemIcons[i];
-                icon.animate().cancel();
-                icon.setScaleX(0.94f);
-                icon.setScaleY(0.94f);
-                icon.animate().scaleX(1f).scaleY(1f)
-                        .setDuration(160)
-                        .setInterpolator(new DecelerateInterpolator())
-                        .start();
+                bounceIcon(i);
             }
         }
     }

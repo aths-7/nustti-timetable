@@ -197,14 +197,19 @@ public class MainActivity extends AppCompatActivity {
         viewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
             @Override
             public void onPageSelected(int position) {
-                dockBar.setSelectedIndex(position);
+                // Dock 有 4 项（整周/今日/电费/设置），电费是动作项不占页签；设置对应第 3 项
+                dockBar.setSelectedIndex(position == 2 ? 3 : position);
             }
         });
-        // 苹果 Dock 样式液态玻璃导航栏：点击图标弹性放大上浮并切换页面
+        // 底部纸面导航：整周 / 今日 / 设置切换 ViewPager，电费直接打开电费页
         dockBar.setOnDockItemSelectedListener(new DockBarView.OnDockItemSelectedListener() {
             @Override
             public void onDockItemSelected(int position) {
-                viewPager.setCurrentItem(position, true);
+                if (position == DockBarView.ITEM_ELECTRICITY) {
+                    startActivity(new Intent(MainActivity.this, ElectricityActivity.class));
+                    return;
+                }
+                viewPager.setCurrentItem(position == 3 ? 2 : position, true);
             }
         });
     }
