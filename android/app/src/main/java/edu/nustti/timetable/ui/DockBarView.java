@@ -24,13 +24,10 @@ import edu.nustti.timetable.R;
  */
 public class DockBarView extends LinearLayout {
 
-    /** Dock 图标点击回调（position：0 整周 / 1 今日 / 2 电费 / 3 设置；电费为动作项，不占页签选中态）。 */
+    /** Dock 图标点击回调（position：0 整周 / 1 今日 / 2 电费 / 3 设置）。 */
     public interface OnDockItemSelectedListener {
         void onDockItemSelected(int position);
     }
-
-    /** 电费项：打开独立页面（ElectricityActivity），不改变当前选中的页签。 */
-    public static final int ITEM_ELECTRICITY = 2;
 
     private static final int ITEM_COUNT = 4;
     private static final int COLOR_INK = 0xFF1F1B16;
@@ -110,14 +107,6 @@ public class DockBarView extends LinearLayout {
             item.setOnClickListener(new OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (position == ITEM_ELECTRICITY) {
-                        // 动作项：只做按压反馈并通知宿主打开页面，不改变页签选中态
-                        bounceIcon(position);
-                        if (listener != null) {
-                            listener.onDockItemSelected(position);
-                        }
-                        return;
-                    }
                     select(position, true);
                 }
             });
@@ -155,7 +144,7 @@ public class DockBarView extends LinearLayout {
 
     /** 点击 Dock 图标：切换页面并播放一次轻微的按压缩放。 */
     public void select(int index, boolean animate) {
-        if (index < 0 || index >= ITEM_COUNT || index == ITEM_ELECTRICITY) {
+        if (index < 0 || index >= ITEM_COUNT) {
             return;
         }
         boolean changed = index != selectedIndex;

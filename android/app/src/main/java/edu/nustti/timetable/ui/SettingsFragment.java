@@ -44,12 +44,14 @@ public class SettingsFragment extends Fragment implements MainActivity.DataListe
             }
         });
 
-        // 宿舍电费：次级菜单入口，点击进入电费查询页（完美校园云支付网关）
+        // 宿舍电费：切到电费页签（与底部栏「电费」同一页，不再另起页面）
         View rowElectricity = view.findViewById(R.id.rowElectricity);
         rowElectricity.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(requireContext(), ElectricityActivity.class));
+                if (getActivity() instanceof MainActivity) {
+                    ((MainActivity) getActivity()).selectTab(2);
+                }
             }
         });
 

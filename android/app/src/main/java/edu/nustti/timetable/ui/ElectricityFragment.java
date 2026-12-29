@@ -5,18 +5,21 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.os.Bundle;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
+import androidx.fragment.app.Fragment;
 
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -29,60 +32,61 @@ import edu.nustti.timetable.edu.ElectricityClient;
 import edu.nustti.timetable.edu.RoomFinder;
 
 /**
- * 宿舍电费页：输入宿舍号即可查询剩余电量，并按近 7 天平均用量估算「还能用多久」。
+ * 电费页签（底部栏第 3 项，与整周 / 今日 / 设置同一层级的 ViewPager 页面）：
+ * 输入宿舍号查询剩余电量，并按近 7 天平均用量估算「还能用多久」。
  *
- * <p>完美校园学校参数（schoolcode / payproid）在首次使用时粘贴一次「缴电费 / 用电支出」页面链接识别
- * （或手动填写）后保存在本机；之后只需输入宿舍号（如 5号楼616），App 会在网关楼栋树中定位一次房间并缓存，
- * 同时把每次读数写入本机采样历史，用于估算日均用量与剩余可用天数。</p>
+ * <p>完美校园学校参数（schoolcode / payproid）首次粘贴一次「缴电费 / 用电支出」链接识别（或手动填写）；
+ * 之后只需输入宿舍号（如 5号楼616），App 在网关楼栋树里定位一次房间并缓存，同时把每次读数记入本机采样历史。</p>
  */
-public class ElectricityActivity extends AppCompatActivity {
+public class ElectricityFragment extends Fragment {
 
     private SessionStore store;
 
     private TextView tvQuantity, tvUnit, tvRoom, tvUpdated, tvElecHint;
     private TextView tvPredict, tvPredictDetail;
-    private TextView tvQueryStatus, tvSetupStatus, btnRefresh, btnResetSchool, btnToggleManual;
+    private TextView tvQueryStatus, tvSetupStatus, btnRefreshState, btnResetSchool, btnToggleManual;
     private LinearLayout cardSetup, manualBox;
     private EditText etRoomNo, etPayLink, etSchoolCode, etPayProId;
     private Button btnQuery;
 
     private boolean refreshing;
     private boolean locating;
+    private boolean firstHintShown;
     private Toast toast;
 
+    @Nullable
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_electricity);
-        store = new SessionStore(this);
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        return inflater.inflate(R.layout.fragment_electricity, container, false);
+    }
 
-        tvQuantity = findViewById(R.id.tvQuantity);
-        tvUnit = findViewById(R.id.tvUnit);
-        tvRoom = findViewById(R.id.tvRoom);
-        tvUpdated = findViewById(R.id.tvUpdated);
-        tvElecHint = findViewById(R.id.tvElecHint);
-        tvPredict = findViewById(R.id.tvPredict);
-        tvPredictDetail = findViewById(R.id.tvPredictDetail);
-        tvQueryStatus = findViewById(R.id.tvQueryStatus);
-        tvSetupStatus = findViewById(R.id.tvSetupStatus);
-        btnRefresh = findViewById(R.id.btnRefresh);
-        btnResetSchool = findViewById(R.id.btnResetSchool);
-        btnToggleManual = findViewById(R.id.btnToggleManual);
-        btnQuery = findViewById(R.id.btnQuery);
-        cardSetup = findViewById(R.id.cardSetup);
-        manualBox = findViewById(R.id.manualBox);
-        etRoomNo = findViewById(R.id.etRoomNo);
-        etPayLink = findViewById(R.id.etPayLink);
-        etSchoolCode = findViewById(R.id.etSchoolCode);
-        etPayProId = findViewById(R.id.etPayProId);
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        store = new SessionStore(requireContext());
 
-        findViewById(R.id.btnBack).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                finish();
-            }
-        });
-        btnRefresh.setOnClickListener(new View.OnClickListener() {
+        tvQuantity = view.findViewById(R.id.tvQuantity);
+        tvUnit = view.findViewById(R.id.tvUnit);
+        tvRoom = view.findViewById(R.id.tvRoom);
+        tvUpdated = view.findViewById(R.id.tvUpdated);
+        tvElecHint = view.findViewById(R.id.tvElecHint);
+        tvPredict = view.findViewById(R.id.tvPredict);
+        tvPredictDetail = view.findViewById(R.id.tvPredictDetail);
+        tvQueryStatus = view.findViewById(R.id.tvQueryStatus);
+        tvSetupStatus = view.findViewById(R.id.tvSetupStatus);
+        btnRefreshState = view.findViewById(R.id.btnRefreshState);
+        btnResetSchool = view.findViewById(R.id.btnResetSchool);
+        btnToggleManual = view.findViewById(R.id.btnToggleManual);
+        btnQuery = view.findViewById(R.id.btnQuery);
+        cardSetup = view.findViewById(R.id.cardSetup);
+        manualBox = view.findViewById(R.id.manualBox);
+        etRoomNo = view.findViewById(R.id.etRoomNo);
+        etPayLink = view.findViewById(R.id.etPayLink);
+        etSchoolCode = view.findViewById(R.id.etSchoolCode);
+        etPayProId = view.findViewById(R.id.etPayProId);
+
+        btnRefreshState.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (store.hasElecRoom()) {
@@ -98,13 +102,13 @@ public class ElectricityActivity extends AppCompatActivity {
                 onQueryClicked();
             }
         });
-        findViewById(R.id.btnParseLink).setOnClickListener(new View.OnClickListener() {
+        view.findViewById(R.id.btnParseLink).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 parseLinkAndSave();
             }
         });
-        findViewById(R.id.btnManualSave).setOnClickListener(new View.OnClickListener() {
+        view.findViewById(R.id.btnManualSave).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 saveManual();
@@ -128,18 +132,30 @@ public class ElectricityActivity extends AppCompatActivity {
         etSchoolCode.setText(store.getElecSchoolCode());
         etPayProId.setText(store.getElecPayProId());
         etRoomNo.setText(store.getElecRoomInput());
-
         updateSetupVisibility();
         renderState();
         prefillFromClipboard();
+    }
 
-        // 已有绑定宿舍时，进入页面静默刷新一次并追加一个采样点
-        if (store.hasElecRoom()) {
-            refreshState(false);
-        } else if (!store.hasElecSchool()) {
-            tvQueryStatus.setVisibility(View.VISIBLE);
-            tvQueryStatus.setText("首次使用：先完成下方「连接完美校园」的一次性识别，之后只需输入宿舍号即可查询");
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (!uiReady()) {
+            return;
         }
+        renderState();
+        updateSetupVisibility();
+        if (store.hasElecRoom()) {
+            // 切到电费页签时静默刷新一次并追加采样点
+            refreshState(false);
+        } else if (!store.hasElecSchool() && !firstHintShown) {
+            firstHintShown = true;
+            setQueryStatus("首次使用：先完成下方「连接完美校园（只需一次）」的链接识别，之后只需输入宿舍号即可查询");
+        }
+    }
+
+    private boolean uiReady() {
+        return isAdded() && getView() != null && tvQuantity != null;
     }
 
     // ------------------------------------------------------------------ //
@@ -188,7 +204,7 @@ public class ElectricityActivity extends AppCompatActivity {
         }, new Async.Done<List<RoomFinder.Building>>() {
             @Override
             public void onResult(final List<RoomFinder.Building> buildings) {
-                if (isFinishing() || isDestroyed()) {
+                if (!uiReady()) {
                     return;
                 }
                 if (buildings == null || buildings.isEmpty()) {
@@ -219,7 +235,7 @@ public class ElectricityActivity extends AppCompatActivity {
         }, new Async.Fail() {
             @Override
             public void onError(Exception e) {
-                if (isFinishing() || isDestroyed()) {
+                if (!uiReady()) {
                     return;
                 }
                 failLocate("读取楼栋列表失败：" + msg(e));
@@ -233,14 +249,14 @@ public class ElectricityActivity extends AppCompatActivity {
 
     private void showBuildingPicker(String title, final List<RoomFinder.Building> buildings,
                                     final BuildingChosen cb) {
-        if (isFinishing() || isDestroyed()) {
+        if (!uiReady()) {
             return;
         }
         String[] labels = new String[buildings.size()];
         for (int i = 0; i < buildings.size(); i++) {
             labels[i] = buildings.get(i).label();
         }
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(requireActivity())
                 .setTitle(title)
                 .setItems(labels, new DialogInterface.OnClickListener() {
                     @Override
@@ -274,7 +290,7 @@ public class ElectricityActivity extends AppCompatActivity {
         }, new Async.Done<List<RoomFinder.FoundRoom>>() {
             @Override
             public void onResult(final List<RoomFinder.FoundRoom> rooms) {
-                if (isFinishing() || isDestroyed()) {
+                if (!uiReady()) {
                     return;
                 }
                 if (rooms == null || rooms.isEmpty()) {
@@ -289,7 +305,7 @@ public class ElectricityActivity extends AppCompatActivity {
                 for (int i = 0; i < rooms.size(); i++) {
                     labels[i] = rooms.get(i).buildName + " " + rooms.get(i).roomName;
                 }
-                new AlertDialog.Builder(ElectricityActivity.this)
+                new AlertDialog.Builder(requireActivity())
                         .setTitle("找到多个同名房间，请选择")
                         .setItems(labels, new DialogInterface.OnClickListener() {
                             @Override
@@ -314,7 +330,7 @@ public class ElectricityActivity extends AppCompatActivity {
         }, new Async.Fail() {
             @Override
             public void onError(Exception e) {
-                if (isFinishing() || isDestroyed()) {
+                if (!uiReady()) {
                     return;
                 }
                 failLocate("查找房间失败：" + msg(e));
@@ -383,6 +399,9 @@ public class ElectricityActivity extends AppCompatActivity {
     }
 
     private void renderState() {
+        if (!uiReady()) {
+            return;
+        }
         String qty = store.getElecQty();
         String unit = store.getElecUnit();
         boolean hasQty = qty != null && !qty.isEmpty();
@@ -390,7 +409,6 @@ public class ElectricityActivity extends AppCompatActivity {
         tvUnit.setText(unit == null || unit.isEmpty() ? "度" : unit);
 
         String roomLabel = store.getElecRoomLabel();
-        String roomVerify = store.getElecRoomVerify();
         if (roomLabel != null && !roomLabel.isEmpty()) {
             tvRoom.setText(roomLabel);
         } else {
@@ -500,7 +518,8 @@ public class ElectricityActivity extends AppCompatActivity {
             return;
         }
         try {
-            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            ClipboardManager cm = (ClipboardManager) requireContext()
+                    .getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm == null || !cm.hasPrimaryClip()) {
                 return;
             }
@@ -508,7 +527,7 @@ public class ElectricityActivity extends AppCompatActivity {
             if (clip == null || clip.getItemCount() == 0) {
                 return;
             }
-            CharSequence cs = clip.getItemAt(0).coerceToText(this);
+            CharSequence cs = clip.getItemAt(0).coerceToText(requireContext());
             String text = cs == null ? "" : cs.toString().trim();
             if (text.contains("customerId=") || text.contains("17wanxiao")) {
                 if (ElectricityClient.parsePayLink(text).isValid()) {
@@ -568,7 +587,7 @@ public class ElectricityActivity extends AppCompatActivity {
     }
 
     private void confirmReset() {
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(requireActivity())
                 .setTitle("重设完美校园参数")
                 .setMessage("将清除已保存的学校参数、宿舍绑定与用量采样记录（不影响教务登录与课表），确定吗？")
                 .setNegativeButton("取消", null)
@@ -604,7 +623,9 @@ public class ElectricityActivity extends AppCompatActivity {
             return;
         }
         refreshing = true;
-        btnRefresh.setAlpha(0.5f);
+        if (btnRefreshState != null) {
+            btnRefreshState.setAlpha(0.5f);
+        }
         if (userTriggered) {
             setQueryStatus("正在查询剩余电量…");
         }
@@ -617,10 +638,10 @@ public class ElectricityActivity extends AppCompatActivity {
             @Override
             public void onResult(ElectricityClient.State state) {
                 refreshing = false;
-                if (isFinishing() || isDestroyed()) {
+                if (!uiReady()) {
                     return;
                 }
-                btnRefresh.setAlpha(1f);
+                btnRefreshState.setAlpha(1f);
                 store.saveElecReading(state.quantity, state.unit, state.description);
                 recordSample(state.quantity);
                 if (userTriggered) {
@@ -635,10 +656,10 @@ public class ElectricityActivity extends AppCompatActivity {
             @Override
             public void onError(Exception e) {
                 refreshing = false;
-                if (isFinishing() || isDestroyed()) {
+                if (!uiReady()) {
                     return;
                 }
-                btnRefresh.setAlpha(1f);
+                btnRefreshState.setAlpha(1f);
                 String text = "查询失败：" + msg(e);
                 renderState();
                 if (userTriggered) {
@@ -679,10 +700,13 @@ public class ElectricityActivity extends AppCompatActivity {
     }
 
     private void tip(String text) {
+        if (!isAdded()) {
+            return;
+        }
         if (toast != null) {
             toast.cancel();
         }
-        toast = Toast.makeText(this, text, Toast.LENGTH_SHORT);
+        toast = Toast.makeText(requireContext(), text, Toast.LENGTH_SHORT);
         toast.show();
     }
 }

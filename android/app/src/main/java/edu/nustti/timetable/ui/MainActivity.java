@@ -105,7 +105,7 @@ public class MainActivity extends AppCompatActivity {
                             return true;
                         }
                         if (id == R.id.action_electricity) {
-                            startActivity(new Intent(MainActivity.this, ElectricityActivity.class));
+                            selectTab(2);
                             return true;
                         }
                         if (id == R.id.action_refresh) {
@@ -183,6 +183,8 @@ public class MainActivity extends AppCompatActivity {
                         return new WeekFragment();
                     case 1:
                         return new TodayFragment();
+                    case 2:
+                        return new ElectricityFragment();
                     default:
                         return new SettingsFragment();
                 }
@@ -190,28 +192,31 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public int getItemCount() {
-                return 3;
+                return 4;
             }
         });
-        viewPager.setOffscreenPageLimit(2);
+        viewPager.setOffscreenPageLimit(3);
         viewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
             @Override
             public void onPageSelected(int position) {
-                // Dock 有 4 项（整周/今日/电费/设置），电费是动作项不占页签；设置对应第 3 项
-                dockBar.setSelectedIndex(position == 2 ? 3 : position);
+                // 4 个页签与 Dock 一一对应：整周 / 今日 / 电费 / 设置
+                dockBar.setSelectedIndex(position);
             }
         });
-        // 底部纸面导航：整周 / 今日 / 设置切换 ViewPager，电费直接打开电费页
+        // 底部纸面导航：4 个页签统一走 ViewPager，与整周 / 今日 / 设置行为一致（不弹新页、保留底栏）
         dockBar.setOnDockItemSelectedListener(new DockBarView.OnDockItemSelectedListener() {
             @Override
             public void onDockItemSelected(int position) {
-                if (position == DockBarView.ITEM_ELECTRICITY) {
-                    startActivity(new Intent(MainActivity.this, ElectricityActivity.class));
-                    return;
-                }
-                viewPager.setCurrentItem(position == 3 ? 2 : position, true);
+                viewPager.setCurrentItem(position, true);
             }
         });
+    }
+
+    /** 切换到指定页签（0 整周 / 1 今日 / 2 电费 / 3 设置），供设置页入口跳转使用。 */
+    public void selectTab(int index) {
+        if (viewPager != null && index >= 0 && index < 4) {
+            viewPager.setCurrentItem(index, true);
+        }
     }
 
     // ------------------------------------------------------------------ //

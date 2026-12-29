@@ -201,7 +201,7 @@ public class ExamActivity extends AppCompatActivity {
         card.setPadding(pad, pad, pad, pad);
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setCornerRadius(dp(12));
+        bg.setCornerRadius(dp(14));
         bg.setColor(0xFFFFFDF8);
         bg.setStroke(Math.max(1, dp(1)), 0x141F1B16);
         card.setBackground(bg);

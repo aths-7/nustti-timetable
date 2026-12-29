@@ -56,7 +56,7 @@
                 android:textSize="18sp" />
         </LinearLayout>
 
-        <!-- 宿舍电费：次级菜单入口（点击进入 ElectricityActivity），完美校园云支付网关免登录查余额 -->
+        <!-- 宿舍电费：切到底部栏「电费」页签（同一页面，不另起 Activity） -->
         <LinearLayout
             android:id="@+id/rowElectricity"
             android:layout_width="match_parent"
