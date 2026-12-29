@@ -1,0 +1,7 @@
+{
+  "versionName": "3.2.0",
+  "versionCode": 45,
+  "apkFileName": "nustti_timetable-3.2.0-debug.apk",
+  "sha": "48a8786194586fff654116f1990fa556308c1d57",
+  "releaseNotes": "refactor(electricity): 电费改为底部栏同级页签（Fragment），统一页面风格与导航行为\n"
+}
