@@ -16,31 +16,38 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
 import edu.nustti.timetable.R;
 import edu.nustti.timetable.api.Async;
+import edu.nustti.timetable.data.ElectricityUsage;
 import edu.nustti.timetable.data.SessionStore;
 import edu.nustti.timetable.edu.ElectricityClient;
+import edu.nustti.timetable.edu.RoomFinder;
 
 /**
- * 宿舍电费页：通过完美校园云支付网关免登录查询宿舍剩余电量。
+ * 宿舍电费页：输入宿舍号即可查询剩余电量，并按近 7 天平均用量估算「还能用多久」。
  *
- * <p>首次使用：粘贴完美校园缴费页链接自动识别（或手动填写学校代码 + 电费缴费项目 ID），
- * 再按 校区 → 楼栋 → 楼层 → 房间 逐级选择宿舍并绑定 roomverify；之后打开本页即可查看/刷新剩余电量。</p>
+ * <p>完美校园学校参数（schoolcode / payproid）在首次使用时粘贴一次「缴电费 / 用电支出」页面链接识别
+ * （或手动填写）后保存在本机；之后只需输入宿舍号（如 5号楼616），App 会在网关楼栋树中定位一次房间并缓存，
+ * 同时把每次读数写入本机采样历史，用于估算日均用量与剩余可用天数。</p>
  */
 public class ElectricityActivity extends AppCompatActivity {
 
     private SessionStore store;
 
-    private LinearLayout cardSetup;
-    private TextView tvQuantity, tvUnit, tvRoom, tvUpdated, tvElecHint, tvSetupStatus, btnRefresh;
-    private EditText etPayLink, etSchoolCode, etPayProId;
+    private TextView tvQuantity, tvUnit, tvRoom, tvUpdated, tvElecHint;
+    private TextView tvPredict, tvPredictDetail;
+    private TextView tvQueryStatus, tvSetupStatus, btnRefresh, btnResetSchool, btnToggleManual;
+    private LinearLayout cardSetup, manualBox;
+    private EditText etRoomNo, etPayLink, etSchoolCode, etPayProId;
+    private Button btnQuery;
 
     private boolean refreshing;
-    private boolean picking;
+    private boolean locating;
     private Toast toast;
 
     @Override
@@ -49,14 +56,22 @@ public class ElectricityActivity extends AppCompatActivity {
         setContentView(R.layout.activity_electricity);
         store = new SessionStore(this);
 
-        cardSetup = findViewById(R.id.cardSetup);
         tvQuantity = findViewById(R.id.tvQuantity);
         tvUnit = findViewById(R.id.tvUnit);
         tvRoom = findViewById(R.id.tvRoom);
         tvUpdated = findViewById(R.id.tvUpdated);
         tvElecHint = findViewById(R.id.tvElecHint);
+        tvPredict = findViewById(R.id.tvPredict);
+        tvPredictDetail = findViewById(R.id.tvPredictDetail);
+        tvQueryStatus = findViewById(R.id.tvQueryStatus);
         tvSetupStatus = findViewById(R.id.tvSetupStatus);
         btnRefresh = findViewById(R.id.btnRefresh);
+        btnResetSchool = findViewById(R.id.btnResetSchool);
+        btnToggleManual = findViewById(R.id.btnToggleManual);
+        btnQuery = findViewById(R.id.btnQuery);
+        cardSetup = findViewById(R.id.cardSetup);
+        manualBox = findViewById(R.id.manualBox);
+        etRoomNo = findViewById(R.id.etRoomNo);
         etPayLink = findViewById(R.id.etPayLink);
         etSchoolCode = findViewById(R.id.etSchoolCode);
         etPayProId = findViewById(R.id.etPayProId);
@@ -70,33 +85,40 @@ public class ElectricityActivity extends AppCompatActivity {
         btnRefresh.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                refreshState(true);
+                if (store.hasElecRoom()) {
+                    refreshState(true);
+                } else {
+                    tip("请先输入宿舍号并点「查询」");
+                }
+            }
+        });
+        btnQuery.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onQueryClicked();
             }
         });
         findViewById(R.id.btnParseLink).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                parseLinkAndPick();
+                parseLinkAndSave();
             }
         });
-        findViewById(R.id.btnManualPick).setOnClickListener(new View.OnClickListener() {
+        findViewById(R.id.btnManualSave).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                manualPick();
+                saveManual();
             }
         });
-        findViewById(R.id.btnChangeRoom).setOnClickListener(new View.OnClickListener() {
+        btnToggleManual.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (!store.hasElecSchool()) {
-                    tip("请先完成下方学校参数配置");
-                    cardSetup.setVisibility(View.VISIBLE);
-                    return;
-                }
-                startRoomPicker();
+                boolean show = manualBox.getVisibility() != View.VISIBLE;
+                manualBox.setVisibility(show ? View.VISIBLE : View.GONE);
+                btnToggleManual.setText(show ? "手动填写学校代码 / 项目 ID ▴" : "手动填写学校代码 / 项目 ID ▾");
             }
         });
-        findViewById(R.id.btnResetSchool).setOnClickListener(new View.OnClickListener() {
+        btnResetSchool.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 confirmReset();
@@ -105,70 +127,360 @@ public class ElectricityActivity extends AppCompatActivity {
 
         etSchoolCode.setText(store.getElecSchoolCode());
         etPayProId.setText(store.getElecPayProId());
+        etRoomNo.setText(store.getElecRoomInput());
+
+        updateSetupVisibility();
         renderState();
-        updateVisibility();
         prefillFromClipboard();
 
+        // 已有绑定宿舍时，进入页面静默刷新一次并追加一个采样点
         if (store.hasElecRoom()) {
             refreshState(false);
+        } else if (!store.hasElecSchool()) {
+            tvQueryStatus.setVisibility(View.VISIBLE);
+            tvQueryStatus.setText("首次使用：先完成下方「连接完美校园」的一次性识别，之后只需输入宿舍号即可查询");
         }
     }
 
     // ------------------------------------------------------------------ //
-    // 展示
+    // 宿舍号查询主流程
     // ------------------------------------------------------------------ //
 
-    private void updateVisibility() {
-        cardSetup.setVisibility(store.hasElecRoom() ? View.GONE : View.VISIBLE);
+    private void onQueryClicked() {
+        String input = etRoomNo.getText() == null ? "" : etRoomNo.getText().toString().trim();
+        if (input.isEmpty()) {
+            tip("请输入宿舍号，例如 5号楼616");
+            return;
+        }
+        if (!store.hasElecSchool()) {
+            cardSetup.setVisibility(View.VISIBLE);
+            setQueryStatus("请先完成下方「连接完美校园（只需一次）」的链接识别，之后只需输入宿舍号");
+            tip("请先完成完美校园链接识别（只需一次）");
+            return;
+        }
+        if (refreshing || locating) {
+            return;
+        }
+        if (store.hasElecRoom() && sameInput(input, store.getElecRoomInput())) {
+            setQueryStatus("正在查询 " + (store.getElecRoomLabel().isEmpty() ? input : store.getElecRoomLabel()) + " …");
+            refreshState(true);
+            return;
+        }
+        resolveRoom(input);
     }
 
-    /** 按本地保存的配置与最近一次读数渲染余额卡片。 */
+    private void resolveRoom(final String input) {
+        final String roomNo = RoomFinder.extractRoomNo(input);
+        if (roomNo.isEmpty()) {
+            setQueryStatus("没识别出宿舍号，请输入如 5号楼616 或 616");
+            return;
+        }
+        final String hint = RoomFinder.extractBuildingHint(input);
+        final ElectricityClient client = ElectricityClient.from(store);
+        locating = true;
+        btnQuery.setAlpha(0.5f);
+        setQueryStatus("正在读取楼栋列表…（首次定位宿舍需要几秒）");
+        Async.run(new Async.Task<List<RoomFinder.Building>>() {
+            @Override
+            public List<RoomFinder.Building> run() throws Exception {
+                return RoomFinder.listBuildings(client);
+            }
+        }, new Async.Done<List<RoomFinder.Building>>() {
+            @Override
+            public void onResult(final List<RoomFinder.Building> buildings) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (buildings == null || buildings.isEmpty()) {
+                    failLocate("未读取到楼栋列表：完美校园学校参数可能不对，请点「重设完美校园参数」后重新识别链接");
+                    return;
+                }
+                final List<RoomFinder.Building> matched = RoomFinder.matchBuildings(buildings, hint);
+                if (matched.size() == 1) {
+                    findInBuilding(client, matched.get(0), roomNo, input);
+                    return;
+                }
+                if (matched.isEmpty() && hint.isEmpty() && buildings.size() == 1) {
+                    findInBuilding(client, buildings.get(0), roomNo, input);
+                    return;
+                }
+                final List<RoomFinder.Building> candidates =
+                        matched.isEmpty() ? buildings : matched;
+                String title = hint.isEmpty()
+                        ? "选择宿舍楼（" + roomNo + " 室）"
+                        : "没找到 " + hint + " 号楼，请选择宿舍楼（" + roomNo + " 室）";
+                showBuildingPicker(title, candidates, new BuildingChosen() {
+                    @Override
+                    public void onChosen(RoomFinder.Building b) {
+                        findInBuilding(client, b, roomNo, input);
+                    }
+                });
+            }
+        }, new Async.Fail() {
+            @Override
+            public void onError(Exception e) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                failLocate("读取楼栋列表失败：" + msg(e));
+            }
+        });
+    }
+
+    private interface BuildingChosen {
+        void onChosen(RoomFinder.Building b);
+    }
+
+    private void showBuildingPicker(String title, final List<RoomFinder.Building> buildings,
+                                    final BuildingChosen cb) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        String[] labels = new String[buildings.size()];
+        for (int i = 0; i < buildings.size(); i++) {
+            labels[i] = buildings.get(i).label();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        cb.onChosen(buildings.get(which));
+                    }
+                })
+                .setNegativeButton("取消", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        cancelLocate("已取消");
+                    }
+                })
+                .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                    @Override
+                    public void onCancel(DialogInterface dialog) {
+                        cancelLocate("已取消");
+                    }
+                })
+                .show();
+    }
+
+    private void findInBuilding(final ElectricityClient client, final RoomFinder.Building building,
+                                final String roomNo, final String input) {
+        setQueryStatus("正在 " + building.buildName + " 里查找房间 " + roomNo + " …");
+        Async.run(new Async.Task<List<RoomFinder.FoundRoom>>() {
+            @Override
+            public List<RoomFinder.FoundRoom> run() throws Exception {
+                return RoomFinder.findRooms(client, building, roomNo);
+            }
+        }, new Async.Done<List<RoomFinder.FoundRoom>>() {
+            @Override
+            public void onResult(final List<RoomFinder.FoundRoom> rooms) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (rooms == null || rooms.isEmpty()) {
+                    failLocate("在「" + building.label() + "」里没找到房间 " + roomNo + "，请检查宿舍号（如 5号楼616）");
+                    return;
+                }
+                if (rooms.size() == 1) {
+                    bindRoom(rooms.get(0), input);
+                    return;
+                }
+                String[] labels = new String[rooms.size()];
+                for (int i = 0; i < rooms.size(); i++) {
+                    labels[i] = rooms.get(i).buildName + " " + rooms.get(i).roomName;
+                }
+                new AlertDialog.Builder(ElectricityActivity.this)
+                        .setTitle("找到多个同名房间，请选择")
+                        .setItems(labels, new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                bindRoom(rooms.get(which), input);
+                            }
+                        })
+                        .setNegativeButton("取消", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                cancelLocate("已取消");
+                            }
+                        })
+                        .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                            @Override
+                            public void onCancel(DialogInterface dialog) {
+                                cancelLocate("已取消");
+                            }
+                        })
+                        .show();
+            }
+        }, new Async.Fail() {
+            @Override
+            public void onError(Exception e) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                failLocate("查找房间失败：" + msg(e));
+            }
+        });
+    }
+
+    private void bindRoom(RoomFinder.FoundRoom fr, String input) {
+        store.setElecRoom(fr.verify, fr.label);
+        store.setElecRoomInput(input);
+        if (!fr.verify.equals(store.getElecHistoryRoom())) {
+            store.clearElecHistory();
+            store.setElecHistoryRoom(fr.verify);
+        }
+        locating = false;
+        btnQuery.setAlpha(1f);
+        hideQueryStatus();
+        tip("已定位宿舍：" + fr.label);
+        renderState();
+        refreshState(false);
+    }
+
+    private void failLocate(String text) {
+        locating = false;
+        btnQuery.setAlpha(1f);
+        setQueryStatus(text);
+        tip(text);
+    }
+
+    private void cancelLocate(String text) {
+        locating = false;
+        btnQuery.setAlpha(1f);
+        setQueryStatus(text);
+    }
+
+    /** 输入归一化：忽略空格与全半角差异，用于判断是否同一宿舍号。 */
+    private static String sameKey(String s) {
+        if (s == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= '０' && c <= '９') {
+                c = (char) (c - '０' + '0');
+            }
+            if (c == ' ' || c == '\u3000' || c == '\t') {
+                continue;
+            }
+            sb.append(c);
+        }
+        return sb.toString().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean sameInput(String a, String b) {
+        return sameKey(a).equals(sameKey(b));
+    }
+
+    // ------------------------------------------------------------------ //
+    // 展示与估算
+    // ------------------------------------------------------------------ //
+
+    private void updateSetupVisibility() {
+        cardSetup.setVisibility(store.hasElecSchool() ? View.GONE : View.VISIBLE);
+        btnResetSchool.setVisibility(store.hasElecSchool() ? View.VISIBLE : View.GONE);
+    }
+
     private void renderState() {
         String qty = store.getElecQty();
         String unit = store.getElecUnit();
-        tvQuantity.setText(qty == null || qty.isEmpty() ? "--" : qty);
+        boolean hasQty = qty != null && !qty.isEmpty();
+        tvQuantity.setText(hasQty ? qty : "--");
         tvUnit.setText(unit == null || unit.isEmpty() ? "度" : unit);
 
         String roomLabel = store.getElecRoomLabel();
         String roomVerify = store.getElecRoomVerify();
         if (roomLabel != null && !roomLabel.isEmpty()) {
             tvRoom.setText(roomLabel);
-        } else if (roomVerify != null && !roomVerify.isEmpty()) {
-            tvRoom.setText("已绑定宿舍（" + roomVerify + "）");
         } else {
-            tvRoom.setText("尚未选择宿舍");
+            tvRoom.setText("尚未查询宿舍");
         }
 
         long at = store.elecTime();
         tvUpdated.setText(at <= 0 ? "尚未查询" : "更新于 "
                 + new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(at)));
 
-        if (qty == null || qty.isEmpty()) {
-            tvElecHint.setText(store.hasElecRoom() ? "点击右上角「刷新」查询当前剩余电量" : "");
-            return;
-        }
-        float value;
-        try {
-            value = Float.parseFloat(qty.trim());
-        } catch (Exception e) {
-            value = Float.NaN;
-        }
-        StringBuilder hint = new StringBuilder();
-        if (!Float.isNaN(value)) {
-            if (value <= 0f) {
-                hint.append("电量已用尽或已欠费，请尽快在完美校园充值");
-            } else if (value <= SessionStore.ELEC_LOW_THRESHOLD) {
-                hint.append("电量偏低（低于 ").append(formatThreshold()).append(" 度），建议尽快充值");
+        // 电量提醒
+        if (!hasQty) {
+            tvElecHint.setText("");
+        } else {
+            StringBuilder hint = new StringBuilder();
+            float value;
+            try {
+                value = Float.parseFloat(qty.trim());
+            } catch (Exception e) {
+                value = Float.NaN;
             }
-        }
-        String desc = store.getElecDesc();
-        if (desc != null && !desc.isEmpty()) {
-            if (hint.length() > 0) {
-                hint.append("\n");
+            if (!Float.isNaN(value)) {
+                if (value <= 0f) {
+                    hint.append("电量已用尽或已欠费，请尽快在完美校园充值");
+                } else if (value <= SessionStore.ELEC_LOW_THRESHOLD) {
+                    hint.append("电量偏低（低于 ").append(formatThreshold()).append(" 度），建议尽快充值");
+                }
             }
-            hint.append("电表/房间描述：").append(desc);
+            String desc = store.getElecDesc();
+            if (desc != null && !desc.isEmpty() && (hint.length() == 0 || !hint.toString().contains(desc))) {
+                if (hint.length() > 0) {
+                    hint.append("\n");
+                }
+                hint.append("电表/房间描述：").append(desc);
+            }
+            tvElecHint.setText(hint.toString());
         }
-        tvElecHint.setText(hint.toString());
+
+        // 还能用多久：按近 7 天平均用量估算
+        List<ElectricityUsage.Sample> samples = ElectricityUsage.parse(store.loadElecHistory());
+        ElectricityUsage.Estimate est = ElectricityUsage.estimate(samples, System.currentTimeMillis());
+        if (store.hasElecRoom() && hasQty) {
+            if (est.usable) {
+                tvPredict.setText("还能用 " + daysText(est.daysLeft));
+                StringBuilder d = new StringBuilder();
+                d.append("近 ").append(spanText(est.spanDays)).append(" 天平均 ")
+                        .append(fmt1(est.avgPerDay)).append(" 度/天 · 约至 ")
+                        .append(new SimpleDateFormat("M月d日", Locale.CHINA).format(new Date(est.until)));
+                if (est.daysLeft < 1) {
+                    d.append("（约 ").append(Math.max(1, Math.round(est.daysLeft * 24))).append(" 小时）");
+                }
+                if (est.rechargeCount > 0) {
+                    d.append(" · 已跳过 ").append(est.rechargeCount).append(" 次充值");
+                }
+                tvPredictDetail.setText(d.toString());
+            } else {
+                tvPredict.setText("用量采集中");
+                String reason = est.reason == null || est.reason.isEmpty()
+                        ? "采样点还不够，多查询几次后会自动估算" : est.reason;
+                tvPredictDetail.setText(reason + " · 已记录 " + samples.size() + " 次查询");
+            }
+        } else {
+            tvPredict.setText("--");
+            tvPredictDetail.setText(store.hasElecRoom()
+                    ? "点「刷新」或「查询」获取剩余电量后开始估算"
+                    : "查询到剩余电量后，按近 7 天平均用量估算");
+        }
+    }
+
+    private static String daysText(double days) {
+        if (days >= 10) {
+            return Math.round(days) + " 天";
+        }
+        if (days >= 1) {
+            return String.format(Locale.CHINA, "%.1f 天", days);
+        }
+        return "不足 1 天";
+    }
+
+    private static final int WINDOW_DAYS_CLIP = ElectricityUsage.WINDOW_DAYS;
+
+    private static String spanText(double spanDays) {
+        if (spanDays >= WINDOW_DAYS_CLIP - 0.05) {
+            return String.valueOf(WINDOW_DAYS_CLIP);
+        }
+        return fmt1(spanDays);
+    }
+
+    private static String fmt1(double v) {
+        return String.format(Locale.CHINA, "%.1f", v);
     }
 
     private static String formatThreshold() {
@@ -176,7 +488,19 @@ public class ElectricityActivity extends AppCompatActivity {
         return t == Math.round(t) ? String.valueOf((int) t) : String.valueOf(t);
     }
 
-    /** 首次打开且未配置时，如果剪贴板里正好是完美校园链接，自动填入输入框。 */
+    private void setQueryStatus(String text) {
+        tvQueryStatus.setText(text == null ? "" : text);
+        tvQueryStatus.setVisibility(View.VISIBLE);
+    }
+
+    private void hideQueryStatus() {
+        tvQueryStatus.setVisibility(View.GONE);
+    }
+
+    // ------------------------------------------------------------------ //
+    // 一次性识别完美校园参数
+    // ------------------------------------------------------------------ //
+
     private void prefillFromClipboard() {
         if (store.hasElecSchool()) {
             return;
@@ -195,19 +519,15 @@ public class ElectricityActivity extends AppCompatActivity {
             if (text.contains("customerId=") || text.contains("17wanxiao")) {
                 if (ElectricityClient.parsePayLink(text).isValid()) {
                     etPayLink.setText(text);
-                    tvSetupStatus.setText("已检测到剪贴板中的完美校园缴费链接，点击「识别链接并选择宿舍」即可。");
+                    tvSetupStatus.setText("已检测到剪贴板中的完美校园链接，点「识别链接」即可");
                 }
             }
         } catch (Exception ignored) {
-            // 读取剪贴板失败不影响手动配置
+            // 剪贴板不可用不影响手动配置
         }
     }
 
-    // ------------------------------------------------------------------ //
-    // 配置：链接识别 / 手动填写
-    // ------------------------------------------------------------------ //
-
-    private void parseLinkAndPick() {
+    private void parseLinkAndSave() {
         String link = etPayLink.getText() == null ? "" : etPayLink.getText().toString().trim();
         if (link.isEmpty()) {
             tip("请先粘贴完美校园「缴电费 / 用电支出」页面链接");
@@ -215,308 +535,84 @@ public class ElectricityActivity extends AppCompatActivity {
         }
         ElectricityClient.PayLinkInfo info = ElectricityClient.parsePayLink(link);
         if (!info.isValid()) {
-            tvSetupStatus.setText("未能从链接中识别出学校代码或电费缴费项目 ID。\n请确认复制的是完美校园「缴电费 / 用电支出」页面的完整链接"
-                    + "（应包含 customerId=... 以及 billDetail 后 item={...} 参数），也可以展开下方手动填写。");
+            tvSetupStatus.setText("没从链接里认出学校代码或电费项目 ID。请确认复制的是完美校园「缴电费 / 用电支出」页面的完整链接"
+                    + "（应包含 customerId=... 以及 billDetail 后的 item={...}），也可以点下方手动填写。");
             return;
         }
-        etSchoolCode.setText(info.schoolcode);
-        etPayProId.setText(info.payproid);
         store.setElecSchool(info.apiUrl, info.schoolcode, info.payproid, info.businesstype);
+        clearRoomBinding();
         String name = info.payproname.isEmpty() ? "电费缴费项目" : info.payproname;
-        tvSetupStatus.setText("已识别「" + name + "」：学校代码 " + info.schoolcode
-                + "，项目 ID " + info.payproid + "，业务类型 " + info.businesstype + "\n正在读取校区列表…");
-        startRoomPicker();
+        tvSetupStatus.setText("");
+        updateSetupVisibility();
+        renderState();
+        setQueryStatus("已识别「" + name + "」，现在输入宿舍号并点「查询」");
+        tip("识别成功，输入宿舍号即可查询");
+        etRoomNo.requestFocus();
     }
 
-    private void manualPick() {
+    private void saveManual() {
         String school = etSchoolCode.getText() == null ? "" : etSchoolCode.getText().toString().trim();
         String pay = etPayProId.getText() == null ? "" : etPayProId.getText().toString().trim();
         if (school.isEmpty() || pay.isEmpty()) {
-            tip("请填写学校代码与电费缴费项目 ID，或直接粘贴缴费链接识别");
+            tvSetupStatus.setText("请填写学校代码（customerId）与电费缴费项目 ID（payproid）");
             return;
         }
-        store.setElecSchool(store.getElecApiUrl(), school, pay, store.getElecBizType());
-        tvSetupStatus.setText("正在验证学校参数并读取校区列表…");
-        startRoomPicker();
+        store.setElecSchool(SessionStore.DEFAULT_ELEC_API, school, pay, SessionStore.DEFAULT_ELEC_BIZ);
+        clearRoomBinding();
+        tvSetupStatus.setText("");
+        updateSetupVisibility();
+        renderState();
+        setQueryStatus("学校参数已保存，现在输入宿舍号并点「查询」");
+        tip("学校参数已保存");
+        etRoomNo.requestFocus();
+    }
+
+    private void clearRoomBinding() {
+        store.setElecRoom("", "");
+        store.setElecRoomInput("");
+        store.clearElecHistory();
     }
 
     private void confirmReset() {
         new AlertDialog.Builder(this)
-                .setTitle("重设学校参数")
-                .setMessage("将清除已保存的学校代码、缴费项目与宿舍绑定（不影响教务登录与课表），确定吗？")
+                .setTitle("重设完美校园参数")
+                .setMessage("将清除已保存的学校参数、宿舍绑定与用量采样记录（不影响教务登录与课表），确定吗？")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("重设", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         store.setElecSchool("", "", "", SessionStore.DEFAULT_ELEC_BIZ);
-                        store.setElecRoom("", "");
+                        clearRoomBinding();
                         etPayLink.setText("");
                         etSchoolCode.setText("");
                         etPayProId.setText("");
                         tvSetupStatus.setText("");
-                        cardSetup.setVisibility(View.VISIBLE);
+                        tvQueryStatus.setVisibility(View.GONE);
+                        manualBox.setVisibility(View.GONE);
+                        updateSetupVisibility();
                         renderState();
                     }
                 }).show();
     }
 
     // ------------------------------------------------------------------ //
-    // 房间树逐级选择：校区 → 楼栋 → 楼层 → 房间
-    // ------------------------------------------------------------------ //
-
-    private interface OnRoomChosen {
-        void onChosen(String id, String name);
-    }
-
-    private void startRoomPicker() {
-        if (picking) {
-            return;
-        }
-        picking = true;
-        final ElectricityClient client = ElectricityClient.from(store);
-        if (!store.hasElecRoom()) {
-            tvSetupStatus.setText("正在读取校区列表…");
-        } else {
-            tvElecHint.setText("正在读取校区列表…");
-        }
-        Async.run(new Async.Task<List<ElectricityClient.Room>>() {
-            @Override
-            public List<ElectricityClient.Room> run() throws Exception {
-                return client.rooms(1, "0", "0", "0");
-            }
-        }, new Async.Done<List<ElectricityClient.Room>>() {
-            @Override
-            public void onResult(final List<ElectricityClient.Room> areas) {
-                if (areas == null || areas.isEmpty()) {
-                    picking = false;
-                    setupFail("未读取到校区列表：请检查学校代码 / 缴费项目 ID 是否正确。");
-                    return;
-                }
-                choose("选择校区", areas, new OnRoomChosen() {
-                    @Override
-                    public void onChosen(String areaId, String areaName) {
-                        pickBuildings(client, areaId, areaName);
-                    }
-                }, new Runnable() {
-                    @Override
-                    public void run() {
-                        picking = false;
-                        setupStatus("已取消选择校区。");
-                    }
-                });
-            }
-        }, new Async.Fail() {
-            @Override
-            public void onError(Exception e) {
-                picking = false;
-                setupFail("读取校区失败：" + msg(e));
-            }
-        });
-    }
-
-    private void pickBuildings(final ElectricityClient client, final String areaId, final String areaName) {
-        setupStatus("正在读取「" + areaName + "」的楼栋列表…");
-        Async.run(new Async.Task<List<ElectricityClient.Room>>() {
-            @Override
-            public List<ElectricityClient.Room> run() throws Exception {
-                return client.rooms(2, areaId, "0", "0");
-            }
-        }, new Async.Done<List<ElectricityClient.Room>>() {
-            @Override
-            public void onResult(final List<ElectricityClient.Room> buildings) {
-                if (buildings == null || buildings.isEmpty()) {
-                    picking = false;
-                    setupFail("未读取到楼栋列表，请更换校区重试。");
-                    return;
-                }
-                choose("选择楼栋（" + areaName + "）", buildings, new OnRoomChosen() {
-                    @Override
-                    public void onChosen(String buildId, String buildName) {
-                        pickFloors(client, areaId, areaName, buildId, buildName);
-                    }
-                }, new Runnable() {
-                    @Override
-                    public void run() {
-                        picking = false;
-                        setupStatus("已取消选择楼栋。");
-                    }
-                });
-            }
-        }, new Async.Fail() {
-            @Override
-            public void onError(Exception e) {
-                picking = false;
-                setupFail("读取楼栋失败：" + msg(e));
-            }
-        });
-    }
-
-    private void pickFloors(final ElectricityClient client, final String areaId, final String areaName,
-                            final String buildId, final String buildName) {
-        setupStatus("正在读取「" + buildName + "」的楼层列表…");
-        Async.run(new Async.Task<List<ElectricityClient.Room>>() {
-            @Override
-            public List<ElectricityClient.Room> run() throws Exception {
-                return client.rooms(3, areaId, buildId, "0");
-            }
-        }, new Async.Done<List<ElectricityClient.Room>>() {
-            @Override
-            public void onResult(final List<ElectricityClient.Room> floors) {
-                if (floors == null || floors.isEmpty()) {
-                    picking = false;
-                    setupFail("未读取到楼层列表，请更换楼栋重试。");
-                    return;
-                }
-                choose("选择楼层（" + buildName + "）", floors, new OnRoomChosen() {
-                    @Override
-                    public void onChosen(String levelId, String levelName) {
-                        pickRooms(client, areaId, areaName, buildId, buildName, levelId, levelName);
-                    }
-                }, new Runnable() {
-                    @Override
-                    public void run() {
-                        picking = false;
-                        setupStatus("已取消选择楼层。");
-                    }
-                });
-            }
-        }, new Async.Fail() {
-            @Override
-            public void onError(Exception e) {
-                picking = false;
-                setupFail("读取楼层失败：" + msg(e));
-            }
-        });
-    }
-
-    private void pickRooms(final ElectricityClient client, final String areaId, final String areaName,
-                           final String buildId, final String buildName,
-                           final String levelId, final String levelName) {
-        setupStatus("正在读取房间列表…");
-        Async.run(new Async.Task<List<ElectricityClient.Room>>() {
-            @Override
-            public List<ElectricityClient.Room> run() throws Exception {
-                return client.rooms(4, areaId, buildId, levelId);
-            }
-        }, new Async.Done<List<ElectricityClient.Room>>() {
-            @Override
-            public void onResult(final List<ElectricityClient.Room> rooms) {
-                if (rooms == null || rooms.isEmpty()) {
-                    picking = false;
-                    setupFail("未读取到房间列表，请更换楼层重试。");
-                    return;
-                }
-                choose("选择房间（" + buildName + "）", rooms, new OnRoomChosen() {
-                    @Override
-                    public void onChosen(String roomVerify, String roomName) {
-                        picking = false;
-                        String label = buildName + " " + roomName;
-                        if (areaName != null && !areaName.isEmpty() && !label.contains(areaName)) {
-                            label = areaName + " " + label;
-                        }
-                        store.setElecRoom(roomVerify, label);
-                        tvSetupStatus.setText("");
-                        updateVisibility();
-                        renderState();
-                        tvElecHint.setText("已绑定「" + label + "」，正在查询电量…");
-                        tip("宿舍已绑定");
-                        refreshState(false);
-                    }
-                }, new Runnable() {
-                    @Override
-                    public void run() {
-                        picking = false;
-                        setupStatus("已取消选择房间。");
-                    }
-                });
-            }
-        }, new Async.Fail() {
-            @Override
-            public void onError(Exception e) {
-                picking = false;
-                setupFail("读取房间失败：" + msg(e));
-            }
-        });
-    }
-
-    private void choose(String title, List<ElectricityClient.Room> rooms,
-                        final OnRoomChosen onChosen, final Runnable onCancel) {
-        if (isFinishing() || isDestroyed()) {
-            if (onCancel != null) {
-                onCancel.run();
-            }
-            return;
-        }
-        String[] labels = new String[rooms.size()];
-        for (int i = 0; i < rooms.size(); i++) {
-            ElectricityClient.Room r = rooms.get(i);
-            labels[i] = r.name == null || r.name.isEmpty() ? r.id : r.name;
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(title)
-                .setItems(labels, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        ElectricityClient.Room r = rooms.get(which);
-                        String name = r.name == null || r.name.isEmpty() ? r.id : r.name;
-                        onChosen.onChosen(r.id, name);
-                    }
-                })
-                .setNegativeButton("取消", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        if (onCancel != null) {
-                            onCancel.run();
-                        }
-                    }
-                })
-                .setOnCancelListener(new DialogInterface.OnCancelListener() {
-                    @Override
-                    public void onCancel(DialogInterface dialog) {
-                        if (onCancel != null) {
-                            onCancel.run();
-                        }
-                    }
-                })
-                .show();
-    }
-
-    private void setupStatus(String text) {
-        if (cardSetup.getVisibility() == View.VISIBLE) {
-            tvSetupStatus.setText(text);
-        } else {
-            tvElecHint.setText(text);
-        }
-    }
-
-    private void setupFail(String text) {
-        if (cardSetup.getVisibility() == View.VISIBLE) {
-            tvSetupStatus.setText(text);
-        } else {
-            tvElecHint.setText(text);
-        }
-        tip(text);
-    }
-
-    // ------------------------------------------------------------------ //
-    // 电量查询
+    // 查询剩余电量 + 记录采样
     // ------------------------------------------------------------------ //
 
     private void refreshState(final boolean userTriggered) {
         if (!store.hasElecRoom()) {
             if (userTriggered) {
-                tip("请先完成配置并选择宿舍");
-                cardSetup.setVisibility(View.VISIBLE);
+                tip("请先输入宿舍号并点「查询」");
             }
             return;
         }
-        if (refreshing || picking) {
+        if (refreshing || locating) {
             return;
         }
         refreshing = true;
         btnRefresh.setAlpha(0.5f);
         if (userTriggered) {
-            tvElecHint.setText("正在查询剩余电量…");
+            setQueryStatus("正在查询剩余电量…");
         }
         Async.run(new Async.Task<ElectricityClient.State>() {
             @Override
@@ -532,6 +628,10 @@ public class ElectricityActivity extends AppCompatActivity {
                 }
                 btnRefresh.setAlpha(1f);
                 store.saveElecReading(state.quantity, state.unit, state.description);
+                recordSample(state.quantity);
+                if (userTriggered) {
+                    hideQueryStatus();
+                }
                 renderState();
                 if (userTriggered) {
                     tip("已更新");
@@ -545,14 +645,39 @@ public class ElectricityActivity extends AppCompatActivity {
                     return;
                 }
                 btnRefresh.setAlpha(1f);
-                String text = "刷新失败：" + msg(e);
+                String text = "查询失败：" + msg(e);
                 renderState();
-                tvElecHint.setText(text);
+                if (userTriggered) {
+                    setQueryStatus(text);
+                } else {
+                    tvElecHint.setText(text);
+                }
                 if (userTriggered) {
                     tip(text);
                 }
             }
         });
+    }
+
+    /** 把本次读数写入采样历史（同房间累计，换宿舍自动清空）。 */
+    private void recordSample(String quantity) {
+        if (quantity == null) {
+            return;
+        }
+        double q;
+        try {
+            q = Double.parseDouble(quantity.trim());
+        } catch (Exception e) {
+            return;
+        }
+        String verify = store.getElecRoomVerify();
+        List<ElectricityUsage.Sample> samples = ElectricityUsage.parse(store.loadElecHistory());
+        if (!verify.equals(store.getElecHistoryRoom())) {
+            samples.clear();
+            store.setElecHistoryRoom(verify);
+        }
+        ElectricityUsage.addSample(samples, System.currentTimeMillis(), q);
+        store.saveElecHistory(ElectricityUsage.toJson(samples));
     }
 
     private static String msg(Exception e) {

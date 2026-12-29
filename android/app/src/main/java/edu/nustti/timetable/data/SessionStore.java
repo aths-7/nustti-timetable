@@ -34,6 +34,9 @@ public class SessionStore {
     private static final String KEY_ELEC_UNIT = "elecLastUnit";
     private static final String KEY_ELEC_AT = "elecLastAt";
     private static final String KEY_ELEC_DESC = "elecLastDesc";
+    private static final String KEY_ELEC_ROOM_INPUT = "elecRoomInput";
+    private static final String KEY_ELEC_HISTORY = "elecHistory";
+    private static final String KEY_ELEC_HISTORY_ROOM = "elecHistoryRoom";
 
     /** 完美校园云支付网关默认地址（电费查询）。 */
     public static final String DEFAULT_ELEC_API =
@@ -231,11 +234,44 @@ public class SessionStore {
     }
 
     public void setElecRoom(String roomVerify, String roomLabel) {
+        String verify = roomVerify == null ? "" : roomVerify.trim();
         prefs.edit()
-                .putString(KEY_ELEC_ROOM, roomVerify == null ? "" : roomVerify.trim())
+                .putString(KEY_ELEC_ROOM, verify)
                 .putString(KEY_ELEC_ROOM_LABEL, roomLabel == null ? "" : roomLabel.trim())
                 .remove(KEY_ELEC_QTY).remove(KEY_ELEC_UNIT).remove(KEY_ELEC_AT).remove(KEY_ELEC_DESC)
                 .apply();
+    }
+
+    /** 用户输入的宿舍号原文（如 5号楼616），用于回填输入框与判断是否换了宿舍。 */
+    public String getElecRoomInput() {
+        return prefs.getString(KEY_ELEC_ROOM_INPUT, "");
+    }
+
+    public void setElecRoomInput(String input) {
+        prefs.edit().putString(KEY_ELEC_ROOM_INPUT, input == null ? "" : input.trim()).apply();
+    }
+
+    /** 采样历史 JSON（ElectricityUsage.Sample 数组）。 */
+    public String loadElecHistory() {
+        return prefs.getString(KEY_ELEC_HISTORY, "");
+    }
+
+    public void saveElecHistory(String json) {
+        prefs.edit().putString(KEY_ELEC_HISTORY, json == null ? "" : json).apply();
+    }
+
+    /** 采样历史对应的房间标识（换宿舍后旧历史作废）。 */
+    public String getElecHistoryRoom() {
+        return prefs.getString(KEY_ELEC_HISTORY_ROOM, "");
+    }
+
+    public void setElecHistoryRoom(String roomVerify) {
+        prefs.edit().putString(KEY_ELEC_HISTORY_ROOM, roomVerify == null ? "" : roomVerify).apply();
+    }
+
+    /** 清空采样历史（换宿舍 / 重设学校参数时）。 */
+    public void clearElecHistory() {
+        prefs.edit().remove(KEY_ELEC_HISTORY).remove(KEY_ELEC_HISTORY_ROOM).apply();
     }
 
     public void saveElecReading(String quantity, String unit, String description) {
