@@ -419,13 +419,7 @@ public class ElectricityActivity extends AppCompatActivity {
                     hint.append("电量偏低（低于 ").append(formatThreshold()).append(" 度），建议尽快充值");
                 }
             }
-            String desc = store.getElecDesc();
-            if (desc != null && !desc.isEmpty() && (hint.length() == 0 || !hint.toString().contains(desc))) {
-                if (hint.length() > 0) {
-                    hint.append("\n");
-                }
-                hint.append("电表/房间描述：").append(desc);
-            }
+            // 注：网关返回的 description 多为「剩余电量」这类通用文案，不作为房间描述展示
             tvElecHint.setText(hint.toString());
         }
 

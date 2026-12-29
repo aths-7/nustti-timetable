@@ -38,7 +38,7 @@ import edu.nustti.timetable.parse.ExamParser;
 import edu.nustti.timetable.parse.TimetableParser;
 
 /**
- * 南京理工大学泰州科技学院教务系统（正方 jsxsd）直连客户端（Android 端）。
+ * 南京理工大学泰州科技学院教务系统（jsxsd，湖南强智科技）直连客户端（Android 端）。
  *
  * <p>课堂课表由本类在手机端直接向教务系统官网请求获取，不再经过任何中间服务端。</p>
  *
@@ -618,14 +618,15 @@ public class JwglClient {
     // ------------------------------------------------------------------ //
 
     /**
-     * 考试安排查询入口候选（正方 jsxsd 各版本常见路径）。
-     * 依次尝试；若均无数据，再从教务主框架页菜单里发现「考试安排/考试查询」链接兜底。
+     * 考试安排查询入口候选。实测教务系统为强智 jsxsd（页面版权：湖南强智科技），
+     * 考试安排查询表单页为 {@code /jsxsd/xsks/xsksap_query}（表单提交到 xsksap_list 返回结果表）；
+     * 其余为正方 jsxsd 常见入口，作兼容兜底；若均无数据，再从教务主框架页菜单里发现链接。
      */
     private static final String[] EXAM_CANDIDATES = {
+            "/jsxsd/xsks/xsksap_query",
             "/jsxsd/kwgl/kscx_cxXsksxxIndex.do",
             "/jsxsd/kwgl/kscx_cxXsksxxIndex.html",
             "/jsxsd/kwgl/kscx_cxXsksxx.do",
-            "/jsxsd/xsks/xsksap_query",
             "/jsxsd/kwgl/kscx_cxXsksxx_list.do",
     };
 

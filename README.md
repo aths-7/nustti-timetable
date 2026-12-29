@@ -60,7 +60,7 @@ cd android
 | 登录 | `POST /jsxsd/xk/LoginToXk`（账号=学号、口令按官网规则编码，无验证码） |
 | 课表 | `GET /jsxsd/xskb/xskb_list.do?xnxq01id=<学期>` |
 | 解析 | 手机端用 Jsoup 解析课表 HTML 表格（含 rowspan 合并单元格），转换为「星期 + 小节区间」结构 |
-| 考试 | 教务系统「考试安排查询」页面（`/jsxsd/kwgl/kscx_cxXsksxxIndex.do` 等候选入口，自动识别页面表单与学期下拉框，按表头关键字解析表格） |
+| 考试 | 强智 jsxsd「考试安排查询」：`/jsxsd/xsks/xsksap_query` 表单页（自动填学期并提交到 `xsksap_list`），保留 `/jsxsd/kwgl/kscx_cxXsksxxIndex.do` 等正方候选与主框架菜单发现兜底；按表头关键字解析表格 |
 | 电费 | 完美校园云支付网关 `POST .../paygateway/smallpaygateway/trade`：`samllProgramGetRoom` 逐级取房间树、`samllProgramGetRoomState` 取剩余电量（免登录，只需 schoolcode / payproid / roomverify） |
 
 ## 说明
